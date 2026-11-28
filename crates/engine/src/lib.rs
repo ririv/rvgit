@@ -1,7 +1,8 @@
 //! Composable application services for Git repository monitoring.
 //!
 //! Android hosts can link this crate and use the in-process [`local`] APIs for repository
-//! status, history, and diffs. Pass a filesystem path accessible to the Android process.
+//! status, history, and diffs, and [`observation::watch`] for change events. Pass a
+//! filesystem path accessible to the Android process.
 //! Desktop application services, terminal launchers, and installation APIs are desktop-only.
 //! The Git subprocess backend resolves an executable on the process PATH.
 //! Hosts can set an absolute executable path with [`transport::Git::with_executable`].
@@ -22,7 +23,6 @@ pub mod git_environment;
 pub mod local;
 #[cfg(not(target_os = "android"))]
 pub mod notify;
-#[cfg(not(target_os = "android"))]
 pub mod observation;
 pub mod operations;
 pub mod paths;

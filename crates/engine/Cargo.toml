@@ -24,8 +24,6 @@ sha2.workspace = true
 shlex.workspace = true
 tempfile.workspace = true
 toml_edit.workspace = true
-
-[target.'cfg(not(target_os = "android"))'.dependencies]
 notify.workspace = true
 
 [target.'cfg(windows)'.dependencies]
