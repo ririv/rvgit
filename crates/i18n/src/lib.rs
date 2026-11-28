@@ -29,7 +29,11 @@ impl Language {
 }
 
 static LANGUAGE: OnceLock<Language> = OnceLock::new();
-thread_local! { static OVERRIDE: Cell<Option<Language>> = const { Cell::new(None) }; }
+thread_local! {
+    // Android 的 TLS 宏展开会让固定工具链误报已使用 const 的初始化器。
+    #[cfg_attr(target_os = "android", allow(clippy::missing_const_for_thread_local))]
+    static OVERRIDE: Cell<Option<Language>> = const { Cell::new(None) };
+}
 
 pub fn language() -> Language {
     OVERRIDE

@@ -1,36 +1,41 @@
 //! Ownership-checked native installation and optional platform scheduling.
-#[cfg(feature = "developer-scheduler")]
+#[cfg(all(feature = "developer-scheduler", not(target_os = "android")))]
 use crate::platform::files;
 #[cfg(all(feature = "developer-scheduler", target_os = "macos"))]
 mod macos;
 #[cfg(all(feature = "developer-scheduler", target_os = "macos"))]
 pub use macos::plist;
-#[cfg(feature = "developer-scheduler")]
+#[cfg(all(feature = "developer-scheduler", not(target_os = "android")))]
 mod calendar;
 pub mod duration;
 #[cfg(all(
     feature = "developer-scheduler",
-    any(target_os = "linux", all(unix, test))
+    any(target_os = "linux", all(unix, test, not(target_os = "android")))
 ))]
 mod linux;
 pub mod timing;
-#[cfg(all(test, feature = "developer-scheduler"))]
+#[cfg(all(test, feature = "developer-scheduler", not(target_os = "android")))]
 mod timing_tests;
 #[cfg(all(windows, feature = "developer-scheduler"))]
 mod windows;
-#[cfg(all(unix, feature = "developer-scheduler"))]
+#[cfg(all(unix, feature = "developer-scheduler", not(target_os = "android")))]
 use crate::process;
+#[cfg(not(target_os = "android"))]
 use crate::{
     cancel::Cancel,
     directories::UserDirectories,
     state::{self, Store},
 };
-use anyhow::{Context, Result, ensure};
+#[cfg(any(not(target_os = "android"), feature = "developer-scheduler"))]
+use anyhow::Result;
+#[cfg(not(target_os = "android"))]
+use anyhow::{Context, ensure};
 #[cfg(feature = "developer-scheduler")]
 pub use identity::SERVICE_LABEL as LABEL;
 #[cfg(feature = "developer-scheduler")]
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+#[cfg(not(target_os = "android"))]
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -42,6 +47,7 @@ pub enum Control {
     Disable,
     Apply,
 }
+#[cfg(not(target_os = "android"))]
 #[derive(Debug, Clone)]
 pub struct Manager {
     user_home: PathBuf,
@@ -107,11 +113,11 @@ impl Schedule {
     }
 }
 
-#[cfg(all(unix, feature = "developer-scheduler"))]
+#[cfg(all(unix, feature = "developer-scheduler", not(target_os = "android")))]
 fn plan_comment(plan: &timing::Plan) -> Result<String> {
     Ok(format!("schedule-plan={}", serde_json::to_string(plan)?))
 }
-#[cfg(all(unix, feature = "developer-scheduler"))]
+#[cfg(all(unix, feature = "developer-scheduler", not(target_os = "android")))]
 fn read_plan(contents: &str, prefix: &str, suffix: &str) -> Result<Option<timing::Plan>> {
     let entries = contents
         .lines()
@@ -132,7 +138,7 @@ pub const BINARY_MARKER: &str = concat!(
     "\0"
 );
 
-#[cfg(feature = "developer-scheduler")]
+#[cfg(all(feature = "developer-scheduler", not(target_os = "android")))]
 /// Identify the managed task independently of its current interval or executable version.
 pub fn task_marker(store: &Store, binary: &Path) -> String {
     let mut paths = Vec::new();
@@ -148,6 +154,7 @@ pub fn task_marker(store: &Store, binary: &Path) -> String {
     }
     format!("managed-by={LABEL};storage={}", digest(&paths))
 }
+#[cfg(not(target_os = "android"))]
 impl Manager {
     pub fn new() -> Result<Self> {
         let user_home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })

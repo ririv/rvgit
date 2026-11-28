@@ -27,6 +27,7 @@ pub struct Launcher {
     pub args: Vec<String>,
 }
 
+#[cfg(not(target_os = "android"))]
 #[derive(Debug, Clone)]
 pub enum Edit {
     Path(Vec<PathBuf>),
@@ -35,6 +36,7 @@ pub enum Edit {
     Launcher(Option<Launcher>),
 }
 
+#[cfg(not(target_os = "android"))]
 impl Edit {
     pub(crate) fn apply(self, environment: &mut Environment) {
         match self {

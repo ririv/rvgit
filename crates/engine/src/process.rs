@@ -122,11 +122,7 @@ pub(crate) fn run_with_environment(
         .env("GIT_OPTIONAL_LOCKS", "0")
         .env(
             "GIT_SSH_COMMAND",
-            if cfg!(windows) {
-                "ssh -o BatchMode=yes -o ConnectTimeout=15"
-            } else {
-                "/usr/bin/ssh -o BatchMode=yes -o ConnectTimeout=15"
-            },
+            "ssh -o BatchMode=yes -o ConnectTimeout=15",
         );
     execute(command, cancel, timeout, usize::MAX)
 }

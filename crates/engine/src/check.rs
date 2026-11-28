@@ -30,7 +30,7 @@ pub fn local_repository(path: &Path, cancel: &Cancel) -> (RepositoryResult, Timi
         cancel,
     )
 }
-#[cfg(feature = "developer-scheduler")]
+#[cfg(all(feature = "developer-scheduler", not(target_os = "android")))]
 pub(crate) fn publish_fetched(
     git: &Git,
     path: &Path,

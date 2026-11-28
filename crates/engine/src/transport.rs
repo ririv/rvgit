@@ -11,6 +11,7 @@ use std::{
 pub struct Git {
     pub timeout: Duration,
     store: Option<Store>,
+    executable: Option<PathBuf>,
 }
 pub(crate) enum RepositoryStash {
     Tracked,
@@ -26,19 +27,16 @@ impl Default for Git {
         Self {
             timeout: Duration::from_secs(120),
             store: None,
+            executable: None,
         }
     }
 }
-pub(crate) fn program() -> Result<PathBuf> {
-    #[cfg(unix)]
-    return Ok(PathBuf::from("/usr/bin/git"));
-    #[cfg(windows)]
-    {
-        let path = std::env::var_os("PATH").context("PATH is missing")?;
-        let cwd = std::env::current_dir()?;
-        crate::platform::files::find_program("git.exe", &path, &cwd)?
-            .context("git.exe was not found on PATH")
-    }
+fn system_program() -> Result<PathBuf> {
+    let not_found =
+        || std::io::Error::new(std::io::ErrorKind::NotFound, i18n::tr!(GitNotFoundOnPath));
+    let path = std::env::var_os("PATH").ok_or_else(not_found)?;
+    let cwd = std::env::current_dir()?;
+    crate::platform::files::find_program("git", &path, &cwd)?.ok_or_else(|| not_found().into())
 }
 
 // Git for Windows 的命令参数和钩子不接受 Win32 的扩展路径前缀。
@@ -60,10 +58,25 @@ impl Git {
             .to_owned())
     }
 
+    #[cfg(not(target_os = "android"))]
     pub(crate) fn with_store(store: Store) -> Self {
         Self {
             store: Some(store),
             ..Self::default()
+        }
+    }
+
+    /// Use a Git executable supplied by the host, independently of its PATH.
+    pub fn with_executable(mut self, executable: PathBuf) -> Result<Self> {
+        ensure!(executable.is_absolute(), i18n::tr!(EnterAnAbsolutePath));
+        self.executable = Some(executable);
+        Ok(self)
+    }
+
+    pub(crate) fn executable(&self) -> Result<PathBuf> {
+        match &self.executable {
+            Some(executable) => Ok(executable.clone()),
+            None => system_program(),
         }
     }
 
@@ -83,7 +96,7 @@ impl Git {
         cancel: &Cancel,
         operation_environment: &[(OsString, OsString)],
     ) -> Result<process::Output> {
-        let mut program = program()?;
+        let mut program = self.executable()?;
         let mut environment = Vec::new();
         if let Some(store) = &self.store {
             let config = store.config()?;

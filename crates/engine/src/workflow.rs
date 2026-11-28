@@ -1,9 +1,11 @@
 //! Validated repository workflows with explicit action order and mutation scopes.
+#[cfg(not(target_os = "android"))]
 mod run;
 use crate::domain::PushPolicy;
 use anyhow::{Result, ensure};
+#[cfg(not(target_os = "android"))]
 pub(crate) use run::fetch;
-#[cfg(feature = "developer-scheduler")]
+#[cfg(all(feature = "developer-scheduler", not(target_os = "android")))]
 pub(crate) use run::scheduled;
 use serde::{Deserialize, Serialize};
 

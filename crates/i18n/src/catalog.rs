@@ -719,6 +719,7 @@ pub enum Message {
     RepositoryOrderPath,
     RepositoryOrderUpdated,
     RepositoryListOnly,
+    GitNotFoundOnPath,
     RepositoryListHint,
     RepositoryListNoMatches,
     InvalidScheduleAnchor,
@@ -3689,6 +3690,10 @@ impl Message {
             (Self::RepositoryListOnly, Language::Chinese) => {
                 "请在仓库首页使用 /repos filter 和 /repos sort"
             }
+            (Self::GitNotFoundOnPath, Language::English) => {
+                "No executable Git was found on the process PATH"
+            }
+            (Self::GitNotFoundOnPath, Language::Chinese) => "进程的 PATH 中找不到可执行的 Git",
             (Self::RepositoryListHint, Language::English) => "↑↓ select · Enter open",
             (Self::RepositoryListHint, Language::Chinese) => "↑↓选择 · Enter 打开",
             (Self::RepositoryListNoMatches, Language::English) => {
