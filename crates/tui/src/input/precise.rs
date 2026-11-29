@@ -381,7 +381,7 @@ impl Screen {
                     if index >= inspect.rows().len() {
                         return false;
                     }
-                    inspect.files.select(Some(index));
+                    inspect.select_file(index);
                 }
                 Target::History => match &mut self.mode {
                     Mode::History(view) => match view.as_mut() {

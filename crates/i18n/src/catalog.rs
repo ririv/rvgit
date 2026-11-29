@@ -867,6 +867,10 @@ pub enum Message {
     HistoryCommitInputHint,
     HistoryFilePreviewInputHint,
     HistoryReviewInputHint,
+    InspectionMaximizedHint,
+    InspectionFilesOnlyHint,
+    InspectionFilePreviewHint,
+    InspectionActiveFilePreviewHint,
     HistoryDiffHint,
     HistoryNoMatch,
     HistoryHash,
@@ -4150,10 +4154,32 @@ impl Message {
                 "↑↓文件 · Enter 差异 · /repo log parent · /focus 面板 · Esc 返回"
             }
             (Self::HistoryReviewInputHint, Language::English) => {
-                "↑↓ scroll · Enter file diff · /focus panes · Esc back"
+                "↑↓ scroll · Enter file diff · Esc back to files · /focus panes"
             }
             (Self::HistoryReviewInputHint, Language::Chinese) => {
-                "↑↓滚动 · Enter 文件差异 · /focus 面板 · Esc 返回"
+                "↑↓滚动 · Enter 文件差异 · Esc 回文件列表 · /focus 面板"
+            }
+            (Self::InspectionMaximizedHint, Language::English) => {
+                "Esc or /zoom restore split view · ↑↓ browse"
+            }
+            (Self::InspectionMaximizedHint, Language::Chinese) => "Esc 或 /zoom 还原分屏 · ↑↓ 浏览",
+            (Self::InspectionFilesOnlyHint, Language::English) => {
+                "↑↓ or click to preview · Enter full diff · Esc restore panels"
+            }
+            (Self::InspectionFilesOnlyHint, Language::Chinese) => {
+                "↑↓ 或单击预览 · Enter 完整差异 · Esc 还原面板"
+            }
+            (Self::InspectionFilePreviewHint, Language::English) => {
+                "↑↓ files · Enter full diff · Esc close preview · /focus panes"
+            }
+            (Self::InspectionFilePreviewHint, Language::Chinese) => {
+                "↑↓ 文件 · Enter 完整差异 · Esc 关闭预览 · /focus 面板"
+            }
+            (Self::InspectionActiveFilePreviewHint, Language::English) => {
+                "↑↓ scroll · Enter full diff · Esc close preview · /focus panes"
+            }
+            (Self::InspectionActiveFilePreviewHint, Language::Chinese) => {
+                "↑↓ 滚动 · Enter 完整差异 · Esc 关闭预览 · /focus 面板"
             }
             (Self::HistoryDiffHint, Language::English) => {
                 "↑↓ scroll · ←→ pan · Esc commit · /repo diff layout"

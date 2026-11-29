@@ -49,6 +49,10 @@ impl Screen {
             self.message = crate::message::Message::error(i18n::tr!(PaneUnavailable).into());
             return;
         };
+        if let Some(inspect) = self.mode.inspection_mut() {
+            inspect.toggle_zoom();
+            return;
+        }
         let arrangement = match (target, &mut self.mode) {
             (ZoomPane::Workspace(_), _) => {
                 &mut self
@@ -59,9 +63,6 @@ impl Screen {
             }
             (ZoomPane::Browser(_), Mode::Browser(session)) => &mut session.arrangement,
             (ZoomPane::Changes(_), Mode::Changes(session)) => &mut session.arrangement,
-            (ZoomPane::Inspection(_), mode) => {
-                &mut mode.inspection_mut().expect("inspection pane").arrangement
-            }
             _ => unreachable!("zoom target belongs to the current pane"),
         };
         *arrangement = match arrangement {
@@ -199,10 +200,13 @@ impl Screen {
             .body_area
             .is_some_and(|area| area.width >= 100 && area.height >= 10);
         if let Some(inspect) = self.mode.inspection_mut() {
-            use crate::inspection::Focus::{Files, Message, Preview};
+            use crate::inspection::{
+                Arrangement,
+                Focus::{Files, Message, Preview},
+            };
             inspect.focus = match (inspect.focus, direction) {
                 (Message, Down) | (Preview, Left) => Files,
-                (Files | Preview, Up) => Message,
+                (Files | Preview, Up) if inspect.arrangement != Arrangement::FilePreview => Message,
                 (Files, Right) if wide => Preview,
                 (focus, _) => focus,
             };

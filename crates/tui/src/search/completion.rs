@@ -159,15 +159,14 @@ impl Screen {
                     }
                     Mode::Stashes(view) => match view.as_mut() {
                         stashes::View::List(session) => session.state.select(Some(index)),
-                        stashes::View::Detail { inspect, .. } => inspect.files.select(Some(index)),
+                        stashes::View::Detail { inspect, .. } => inspect.select_file(index),
                         _ => unreachable!("stash completion requires list rows"),
                     },
                     Mode::History(_) => self
                         .mode
                         .inspection_mut()
                         .expect("history completion requires file rows")
-                        .files
-                        .select(Some(index)),
+                        .select_file(index),
                     _ => unreachable!("list completion requires selectable rows"),
                 }
             }

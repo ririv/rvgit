@@ -137,6 +137,82 @@ fn all_files_stream_into_one_review_and_selection_scrolls_without_changing_git_s
 }
 
 #[test]
+fn selecting_a_file_previews_it_inside_the_file_browser() {
+    use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+
+    let _language = i18n::using(i18n::Language::Chinese);
+    let f = files(3, "Review files");
+    let (_home, mut s) = open(&f);
+    let overview = render(&mut s, 126, 36);
+    assert!(overview.contains(i18n::tr!(FileDiff)));
+    assert!(overview.contains("Review files"));
+
+    command(&mut s, "zoom");
+    let list = render(&mut s, 126, 36);
+    assert!(list.contains(i18n::tr!(InspectionFilesOnlyHint)));
+    assert!(!list.contains(i18n::tr!(FileDiff)));
+    let area = s.body_area.unwrap();
+    assert!(
+        s.mouse(
+            MouseEvent {
+                kind: MouseEventKind::Down(MouseButton::Left),
+                column: area.x + 2,
+                row: area.y + 2,
+                modifiers: KeyModifiers::NONE,
+            },
+            &Cancel::default(),
+        )
+        .unwrap()
+    );
+    loaded(&mut s);
+    let preview = render(&mut s, 126, 36);
+    assert!(preview.contains(i18n::tr!(FileDiff)));
+    assert!(preview.contains(i18n::tr!(InspectionFilePreviewHint)));
+    assert!(preview.contains("unique_file_01_00"), "{preview}");
+    assert!(!preview.contains("Review files"));
+    let areas = view::inspection::areas(s.body_area.unwrap(), detail(&s));
+    let [(left, Focus::Files), (right, Focus::Preview)] = areas.as_slice() else {
+        panic!("file list and preview");
+    };
+    assert_eq!(left.y, area.y);
+    assert_eq!(right.y, area.y);
+    assert!(left.x < right.x);
+    let sections = &detail(&s).review.layout.sections;
+    assert_eq!(sections.len(), 1);
+    assert_eq!(sections[0].file, 1);
+
+    command(&mut s, "focus");
+    key(&mut s, KeyCode::Right);
+    key(&mut s, KeyCode::Up);
+    key(&mut s, KeyCode::Enter);
+    assert_eq!(detail(&s).focus, Focus::Preview);
+    assert!(render(&mut s, 126, 36).contains(i18n::tr!(InspectionActiveFilePreviewHint)));
+
+    key(&mut s, KeyCode::Esc);
+    let list = render(&mut s, 126, 36);
+    assert!(list.contains(i18n::tr!(InspectionFilesOnlyHint)));
+    assert!(!list.contains(i18n::tr!(FileDiff)));
+    assert!(!list.contains("Review files"));
+    assert_eq!(detail(&s).focus, Focus::Files);
+    assert_eq!(detail(&s).files.selected(), Some(1));
+
+    key(&mut s, KeyCode::Down);
+    let preview = render(&mut s, 126, 36);
+    assert!(preview.contains("unique_file_02_00"), "{preview}");
+    assert!(!preview.contains("Review files"));
+    key(&mut s, KeyCode::Enter);
+    wait(&mut s);
+    assert!(matches!(&s.mode, Mode::History(view) if matches!(view.as_ref(), View::Diff { .. })));
+    key(&mut s, KeyCode::Esc);
+    assert!(render(&mut s, 126, 36).contains("unique_file_02_00"));
+    assert_eq!(
+        detail(&s).arrangement,
+        crate::inspection::Arrangement::FilePreview
+    );
+    s.shutdown();
+}
+
+#[test]
 fn narrow_views_skip_preview_loading_and_resize_preserves_the_file_selection() {
     let f = files(3, "Compact commit");
     let (_home, mut s) = open(&f);
@@ -231,7 +307,10 @@ fn wheel_focus_zoom_and_full_file_navigation_are_scoped_to_their_panels() {
         1
     );
     key(&mut s, KeyCode::Esc);
-    assert_eq!(detail(&s).arrangement, crate::workspace::Arrangement::Tiled);
+    assert_eq!(
+        detail(&s).arrangement,
+        crate::inspection::Arrangement::Tiled
+    );
     render(&mut s, 160, 40);
     s.config.mouse.select_pane = false;
     detail_mut(&mut s).focus = Focus::Files;

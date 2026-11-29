@@ -420,6 +420,20 @@ enum Content<'a> {
     Locked(String),
 }
 
+fn inspection_hint(inspect: &crate::inspection::Session, files: &'static str) -> &'static str {
+    use crate::inspection::{Arrangement, Focus};
+
+    match (inspect.arrangement, inspect.focus) {
+        (Arrangement::Maximized, Focus::Files) => i18n::tr!(InspectionFilesOnlyHint),
+        (Arrangement::Maximized, _) => i18n::tr!(InspectionMaximizedHint),
+        (Arrangement::FilePreview, Focus::Preview) => i18n::tr!(InspectionActiveFilePreviewHint),
+        (Arrangement::FilePreview, _) => i18n::tr!(InspectionFilePreviewHint),
+        (Arrangement::Tiled, Focus::Files) => files,
+        (Arrangement::Tiled, Focus::Message) => i18n::tr!(PgdnScrollEscBackCommands),
+        (Arrangement::Tiled, Focus::Preview) => i18n::tr!(HistoryReviewInputHint),
+    }
+}
+
 fn browsing_hint(screen: &Screen) -> &'static str {
     if screen.focused_conflict_control().is_some() {
         return i18n::tr!(ConflictControlsHint);
@@ -469,11 +483,9 @@ fn browsing_hint(screen: &Screen) -> &'static str {
         },
         Mode::Stashes(view) => match view.as_ref() {
             crate::stashes::View::List(_) => i18n::tr!(StashHint),
-            crate::stashes::View::Detail { inspect, .. } => match inspect.focus {
-                crate::inspection::Focus::Files => i18n::tr!(StashPreviewHint),
-                crate::inspection::Focus::Message => i18n::tr!(PgdnScrollEscBackCommands),
-                crate::inspection::Focus::Preview => i18n::tr!(HistoryReviewInputHint),
-            },
+            crate::stashes::View::Detail { inspect, .. } => {
+                inspection_hint(inspect, i18n::tr!(StashPreviewHint))
+            }
             crate::stashes::View::Diff { content, .. }
                 if matches!(content.as_ref(), crate::document::View::Images(_)) =>
             {
@@ -494,11 +506,9 @@ fn browsing_hint(screen: &Screen) -> &'static str {
                 i18n::tr!(HistorySelectionHint)
             }
             crate::history::View::Graph(_) => i18n::tr!(HistoryInputHint),
-            crate::history::View::Commit(commit) => match commit.inspect.focus {
-                crate::history::Focus::Files => i18n::tr!(HistoryCommitInputHint),
-                crate::history::Focus::Message => i18n::tr!(PgdnScrollEscBackCommands),
-                crate::history::Focus::Preview => i18n::tr!(HistoryReviewInputHint),
-            },
+            crate::history::View::Commit(commit) => {
+                inspection_hint(&commit.inspect, i18n::tr!(HistoryCommitInputHint))
+            }
             crate::history::View::Diff { content, .. }
                 if matches!(content.as_ref(), crate::document::View::Images(_)) =>
             {

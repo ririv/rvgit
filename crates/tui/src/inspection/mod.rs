@@ -20,6 +20,13 @@ pub(crate) enum Focus {
     Preview,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Arrangement {
+    Tiled,
+    Maximized,
+    FilePreview,
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct Session {
     pub detail: Source,
@@ -29,7 +36,7 @@ pub(crate) struct Session {
     pub query: String,
     pub search_mode: crate::search::Mode,
     pub focus: Focus,
-    pub arrangement: crate::workspace::Arrangement,
+    pub arrangement: Arrangement,
     pub review: review::Review,
 }
 impl Session {
@@ -49,10 +56,15 @@ impl Session {
         )
     }
     pub fn key(&mut self, key: KeyEvent) -> Input {
-        use crate::workspace::Arrangement;
         match key.code {
+            KeyCode::Esc if self.arrangement == Arrangement::FilePreview => {
+                self.close_file_preview()
+            }
             KeyCode::Esc if self.arrangement == Arrangement::Maximized => {
                 self.arrangement = Arrangement::Tiled
+            }
+            KeyCode::Esc | KeyCode::Left if self.focus == Focus::Preview => {
+                self.focus = Focus::Files
             }
             KeyCode::Esc | KeyCode::Left => return Input::Back,
             KeyCode::Enter | KeyCode::Right if self.focus != Focus::Message => {
@@ -73,11 +85,11 @@ impl Session {
                 }
             }
             KeyCode::Home | KeyCode::End => match self.focus {
-                Focus::Files => self.files.select(if key.code == KeyCode::Home {
-                    (!self.rows().is_empty()).then_some(0)
-                } else {
-                    self.rows().len().checked_sub(1)
-                }),
+                Focus::Files => {
+                    if let Some(last) = self.rows().len().checked_sub(1) {
+                        self.select_file(if key.code == KeyCode::Home { 0 } else { last });
+                    }
+                }
                 Focus::Message => {
                     self.scroll = if key.code == KeyCode::Home {
                         0
@@ -106,7 +118,7 @@ impl Session {
             query: String::new(),
             search_mode: Default::default(),
             focus: Focus::Files,
-            arrangement: crate::workspace::Arrangement::Tiled,
+            arrangement: Arrangement::Tiled,
             review,
         }
     }
@@ -130,12 +142,28 @@ impl Session {
         }
         next
     }
+    pub fn toggle_zoom(&mut self) {
+        match self.arrangement {
+            Arrangement::Tiled => self.arrangement = Arrangement::Maximized,
+            Arrangement::Maximized => self.arrangement = Arrangement::Tiled,
+            Arrangement::FilePreview => self.close_file_preview(),
+        }
+    }
+    fn close_file_preview(&mut self) {
+        self.focus = Focus::Files;
+        self.arrangement = Arrangement::Maximized;
+    }
+    pub fn select_file(&mut self, index: usize) {
+        self.files.select(Some(index));
+        if self.focus == Focus::Files && self.arrangement == Arrangement::Maximized {
+            self.arrangement = Arrangement::FilePreview;
+        }
+    }
     pub fn advance(&mut self, delta: isize) {
         let count = self.rows().len();
         if count > 0 {
             let current = self.files.selected().unwrap_or(0);
-            self.files
-                .select(Some(current.saturating_add_signed(delta).min(count - 1)));
+            self.select_file(current.saturating_add_signed(delta).min(count - 1));
         }
     }
     pub fn rows(&self) -> Vec<&engine::local::history::Change> {

@@ -20,11 +20,20 @@ pub(super) fn render(
         commit.review.horizontal.constrain(0);
         return;
     }
-    let indices = commit.indices();
-    let selected = commit.selected_index();
+    let files = commit.indices();
+    let selected = commit
+        .files
+        .selected()
+        .and_then(|row| files.get(row).map(|&file| (row, file)));
+    let (indices, first_row) = match (commit.arrangement, selected) {
+        (Arrangement::FilePreview, Some((row, _))) => (&files[row..=row], row),
+        (Arrangement::FilePreview, None) => (&[][..], 0),
+        _ => (&files[..], 0),
+    };
+    let selected = selected.map(|(_, file)| file);
     commit
         .review
-        .arrange(&indices, selected, inner, options, &hits.links.paths);
+        .arrange(indices, selected, inner, options, &hits.links.paths);
     if indices.is_empty() {
         commit.review.horizontal.constrain(0);
         frame.render_widget(
@@ -96,7 +105,7 @@ pub(super) fn render(
                     (title_end - title_start) as u16,
                 ),
                 crate::pointer::Target::InspectionFiles,
-                index,
+                first_row + index,
             );
         }
         let body_start = section.body_start();

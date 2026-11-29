@@ -190,7 +190,7 @@ impl Screen {
                 stashes::View::Detail { inspect, .. } => {
                     if let Some(index) = inspect.matches().step(inspect.files.selected(), backwards)
                     {
-                        inspect.files.select(Some(index));
+                        inspect.select_file(index);
                     }
                 }
                 _ => {}
@@ -203,7 +203,7 @@ impl Screen {
                         .matches()
                         .step(commit.inspect.files.selected(), backwards)
                     {
-                        commit.inspect.files.select(Some(index));
+                        commit.inspect.select_file(index);
                     }
                 }
                 history::View::Diff { .. } => {}
