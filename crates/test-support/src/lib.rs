@@ -14,6 +14,7 @@ pub struct Fixture {
 pub enum GitOperation {
     Fetch,
     Commit,
+    Push,
 }
 
 /// Hold an actual Git operation before execution until the test releases it.
@@ -36,6 +37,7 @@ impl GitGate {
         let operation = match self.operation {
             GitOperation::Fetch => "fetch",
             GitOperation::Commit => "commit",
+            GitOperation::Push => "push",
         };
         (
             git_shell().to_owned(),
@@ -46,7 +48,16 @@ operation=$1
 started=$2
 release=$3
 shift 3
-if [ "$2" = "$operation" ]; then
+git_subcommand() {
+    shift
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            -c) shift 2 ;;
+            *) printf '%s' "$1"; return ;;
+        esac
+    done
+}
+if [ "$(git_subcommand "$@")" = "$operation" ]; then
     : > "$started" || exit 1
     while [ ! -e "$release" ]; do sleep 0.01; done
 fi

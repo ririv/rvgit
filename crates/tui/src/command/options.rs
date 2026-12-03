@@ -4,7 +4,10 @@ use crate::{
     Editor, Screen,
     diff::Preference,
     files::Layout,
-    repository_list::{Filter, Order},
+    repository_list::{
+        Filter, Order,
+        selection::{BatchAction, BranchAction},
+    },
     task_center::Filter as TaskFilter,
 };
 #[cfg(feature = "developer-scheduler")]
@@ -22,6 +25,7 @@ pub(crate) enum Kind {
     TaskFilter,
     Filter,
     Sort,
+    RepositoryBatch,
     FileView,
     FileMode,
     FileLayout,
@@ -51,6 +55,7 @@ pub(crate) enum Value {
     TaskFilter(TaskFilter),
     Filter(Filter),
     Sort(Order),
+    RepositoryBatch(BatchAction),
     FileView(Layout),
     FileMode(crate::browser::opening::TextMode),
     FileLayout(crate::browser::opening::Layout),
@@ -77,6 +82,31 @@ pub(crate) struct Option {
 }
 use i18n::Message as M;
 const OPTIONS: &[Option] = &[
+    Option {
+        value: Value::RepositoryBatch(BatchAction::Fetch),
+        token: "fetch",
+        description: M::RepositoryBatchFetch,
+    },
+    Option {
+        value: Value::RepositoryBatch(BatchAction::Update(BranchAction::Pull)),
+        token: "pull",
+        description: M::RepositoryBatchPull,
+    },
+    Option {
+        value: Value::RepositoryBatch(BatchAction::Update(BranchAction::Push)),
+        token: "push",
+        description: M::RepositoryBatchPush,
+    },
+    Option {
+        value: Value::RepositoryBatch(BatchAction::Update(BranchAction::Sync)),
+        token: "sync",
+        description: M::RepositoryBatchSync,
+    },
+    Option {
+        value: Value::RepositoryBatch(BatchAction::Remove),
+        token: "remove",
+        description: M::RepositoryBatchRemove,
+    },
     Option {
         value: Value::Reset(engine::operations::reset::Mode::Soft),
         token: "soft",
@@ -451,6 +481,7 @@ impl Value {
             Self::Filter(value) => Action::Filter(value),
             Self::TaskFilter(value) => Action::TaskFilter(value),
             Self::Sort(value) => Action::Sort(value),
+            Self::RepositoryBatch(value) => Action::RepositoryBatch(value),
             Self::FileView(value) => Action::FileLayout(value),
             Self::FileMode(value) => Action::BrowserMode(value),
             Self::FileLayout(value) => Action::BrowserLayout(value),
@@ -487,6 +518,7 @@ impl Value {
             Self::Filter(_) => Kind::Filter,
             Self::TaskFilter(_) => Kind::TaskFilter,
             Self::Sort(_) => Kind::Sort,
+            Self::RepositoryBatch(_) => Kind::RepositoryBatch,
             Self::FileView(_) => Kind::FileView,
             Self::FileMode(_) => Kind::FileMode,
             Self::FileLayout(_) => Kind::FileLayout,
@@ -519,6 +551,7 @@ impl Kind {
             Self::Filter => Action::FilterMenu,
             Self::TaskFilter => Action::TaskFilterMenu,
             Self::Sort => Action::SortMenu,
+            Self::RepositoryBatch => Action::RepositoryBatchMenu,
             Self::FileView => Action::FileLayoutMenu,
             Self::FileMode => Action::BrowserModeMenu,
             Self::FileLayout => Action::BrowserLayoutMenu,
@@ -554,7 +587,9 @@ impl Kind {
                 Value::StashPreview(detail.scope)
             }
             Self::DiffSelection => Value::DiffSelection(screen.partial_mode()?),
-            Self::ComposeOrder | Self::StashSave | Self::Reset => return None,
+            Self::ComposeOrder | Self::StashSave | Self::Reset | Self::RepositoryBatch => {
+                return None;
+            }
             Self::DiffHeader => Value::DiffHeader(screen.diff_header),
             #[cfg(feature = "developer-scheduler")]
             Self::ScheduleEnabled => Value::ScheduleEnabled(screen.snapshot.registration),

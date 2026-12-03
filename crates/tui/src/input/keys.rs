@@ -479,6 +479,8 @@ impl Screen {
                     _ => confirmation::Input::Pending,
                 },
                 Confirmation::DiscardFile { scroll, .. }
+                | Confirmation::RemoveRepositories { scroll, .. }
+                | Confirmation::RepositoryBatch { scroll, .. }
                 | Confirmation::Mutation { scroll, .. } => {
                     scroll_key(scroll, key);
                     choice.input(key.code)
@@ -511,7 +513,9 @@ impl Screen {
                         Confirmation::ConflictReset { origin, .. }
                         | Confirmation::DiscardFile { origin, .. }
                         | Confirmation::Partial { origin, .. }
-                        | Confirmation::Remove { origin, .. } => *origin,
+                        | Confirmation::Remove { origin, .. }
+                        | Confirmation::RemoveRepositories { origin, .. }
+                        | Confirmation::RepositoryBatch { origin, .. } => *origin,
                         #[cfg(feature = "developer-scheduler")]
                         Confirmation::Schedule(_) => Mode::Browsing,
                     };

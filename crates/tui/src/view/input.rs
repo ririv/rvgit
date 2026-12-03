@@ -458,6 +458,9 @@ fn browsing_hint(screen: &Screen) -> &'static str {
     }
     match input_mode(screen) {
         Mode::Browsing | Mode::RepositoryEnvironment(_) => match screen.page {
+            Page::Repositories if screen.repository_marks.active() => {
+                i18n::tr!(RepositorySelectionHint)
+            }
             Page::Repositories => i18n::tr!(RepositoryListHint),
             Page::Detail => i18n::tr!(RepositoryPanesHint),
             #[cfg(feature = "developer-scheduler")]
@@ -838,7 +841,10 @@ fn render(frame: &mut Frame, screen: &mut Screen, area: Rect, hint_area: Rect) -
                         Confirmation::ReplayParents { .. } => {
                             unreachable!("parent chooser has its own footer")
                         }
-                        Confirmation::Remove { path: _, .. } => i18n::tr!(ActionUnregister),
+                        Confirmation::RepositoryBatch { plan, .. } => plan.action().label(),
+                        Confirmation::Remove { .. } | Confirmation::RemoveRepositories { .. } => {
+                            i18n::tr!(ActionUnregister)
+                        }
                         Confirmation::Configure { command, .. } => match command {
                             command::ConfigArgument::Add => i18n::tr!(ActionAdd),
                             _ => i18n::tr!(ActionSave),
@@ -858,7 +864,10 @@ fn render(frame: &mut Frame, screen: &mut Screen, area: Rect, hint_area: Rect) -
                 )),
                 if matches!(
                     operation,
-                    Confirmation::DiscardFile { .. } | Confirmation::Mutation { .. }
+                    Confirmation::DiscardFile { .. }
+                        | Confirmation::Mutation { .. }
+                        | Confirmation::RemoveRepositories { .. }
+                        | Confirmation::RepositoryBatch { .. }
                 ) {
                     i18n::tr!(ConfirmReviewHint)
                 } else {

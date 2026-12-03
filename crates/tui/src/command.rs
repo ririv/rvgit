@@ -123,6 +123,8 @@ pub enum Action {
     OpenEditor,
     EditorSetting,
     FetchAll,
+    RepositoryBatchMenu,
+    RepositoryBatch(crate::repository_list::selection::BatchAction),
     CancelCheck,
     Refresh,
     Settings,
@@ -536,6 +538,11 @@ pub const COMMANDS: &[Command] = &[
         description: i18n::Message::CancelBackgroundCheck,
     },
     Command {
+        name: "repos selected",
+        action: RepositoryBatchMenu,
+        description: i18n::Message::RepositoryBatchMenu,
+    },
+    Command {
         name: "repos filter",
         action: FilterMenu,
         description: i18n::Message::RepositoryFilterCommand,
@@ -688,7 +695,7 @@ pub const COMMANDS: &[Command] = &[
     Command {
         name: "settings concurrency",
         action: Concurrency,
-        description: i18n::Message::SetCheckConcurrencyLimit132,
+        description: i18n::Message::SetRepositoryConcurrencyLimit,
     },
     #[cfg(feature = "developer-scheduler")]
     Command {

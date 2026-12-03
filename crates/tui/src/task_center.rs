@@ -83,6 +83,10 @@ pub(crate) enum Operation {
     FetchAll {
         parent: Option<String>,
     },
+    FetchSelection {
+        paths: Vec<PathBuf>,
+        parent: Option<String>,
+    },
     Fetch {
         path: PathBuf,
         parent: Option<String>,
@@ -99,6 +103,10 @@ impl Operation {
                 match &record.spec.retry {
                     Retry::Unavailable => Err(i18n::tr!(TasksUnavailable)),
                     Retry::FetchAll => Ok(Self::FetchAll { parent }),
+                    Retry::FetchSelection { paths } => Ok(Self::FetchSelection {
+                        paths: paths.clone(),
+                        parent,
+                    }),
                     Retry::Fetch { path } => Ok(Self::Fetch {
                         path: path.clone(),
                         parent,
@@ -503,6 +511,9 @@ impl Screen {
                 self.start_check_retry(checks::CheckTarget::All, parent)
             }
             Operation::Fetch { path, parent } => self.fetch_repository_retry(path, parent),
+            Operation::FetchSelection { paths, parent } => {
+                self.start_check_retry(checks::CheckTarget::Selected(paths), parent)
+            }
         }
     }
 
@@ -623,6 +634,13 @@ pub(crate) fn search_fields(record: &Record) -> [Cow<'_, str>; 3] {
     let scope = match &record.spec.scope {
         Scope::Repository { path } => path.to_string_lossy(),
         Scope::All => Cow::Borrowed(i18n::tr!(TasksAll)),
+        Scope::Repositories { paths } => Cow::Owned(
+            paths
+                .iter()
+                .map(|path| path.to_string_lossy())
+                .collect::<Vec<_>>()
+                .join("\n"),
+        ),
         Scope::Application => Cow::Borrowed(i18n::tr!(TasksApplication)),
     };
     [
@@ -662,7 +680,11 @@ pub(crate) fn outcome(
     title: &str,
     effect: Effect,
 ) -> engine::tasks::Outcome {
+    if let Ok(Outcome::RepositoryBatchCompleted(report)) = result {
+        return report.task_outcome();
+    }
     let outcome = engine::tasks::Outcome::capture(result, cancel, |value| match value {
+        Outcome::RepositoryBatchPrepared(plan) => plan.review(),
         Outcome::Text(text) => text.clone(),
         Outcome::Scanned(report) => {
             format!("{} · {}", i18n::tr!(ScanResults), report.repositories.len())

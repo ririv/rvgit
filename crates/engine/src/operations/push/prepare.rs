@@ -18,15 +18,25 @@ pub(super) fn existing(
     fetched: &[String],
     cancel: &Cancel,
 ) -> Result<PushPlan> {
+    fast_forward(git, path, fetched, cancel)?
+        .context(i18n::tr!(CurrentBranchMatchesTheRemoteNothingTo))
+}
+
+pub(super) fn fast_forward(
+    git: &Git,
+    path: &Path,
+    fetched: &[String],
+    cancel: &Cancel,
+) -> Result<Option<PushPlan>> {
     let plan = configured(git, path, fetched, cancel)?;
     match plan.update {
-        Update::Advance { .. } => Ok(plan),
+        Update::Advance { .. } => Ok(Some(plan)),
         Update::Overwrite { ahead, behind, .. } => anyhow::bail!(i18n::tf!(
             CurrentBranchIsAheadCommitsAheadAnd,
             ahead = ahead,
             behind = behind
         )),
-        Update::Track { .. } => anyhow::bail!(i18n::tr!(CurrentBranchMatchesTheRemoteNothingTo)),
+        Update::Track { .. } => Ok(None),
         Update::Create { .. } => anyhow::bail!(i18n::tr!(RemoteUpstreamBranchDoesNotExistAlt)),
     }
 }

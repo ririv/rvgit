@@ -693,6 +693,14 @@ impl Screen {
                     return Ok(BarEvent::Handled);
                 }
                 KeyCode::Char('a')
+                    if !self.tasks.session.open()
+                        && self.repository_list_active()
+                        && self.repository_marks.active() =>
+                {
+                    self.toggle_visible_repository_marks();
+                    return Ok(BarEvent::Handled);
+                }
+                KeyCode::Char('a')
                     if !self.tasks.session.open() && matches!(self.mode, Mode::Management(_)) =>
                 {
                     if let Mode::Management(session) = &mut self.mode {

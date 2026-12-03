@@ -293,6 +293,9 @@ impl Action {
             Self::FilterMenu => Some(ArgumentAction::Option(super::options::Kind::Filter)),
             Self::TaskFilterMenu => Some(ArgumentAction::Option(super::options::Kind::TaskFilter)),
             Self::SortMenu => Some(ArgumentAction::Option(super::options::Kind::Sort)),
+            Self::RepositoryBatchMenu => Some(ArgumentAction::Option(
+                super::options::Kind::RepositoryBatch,
+            )),
             Self::AutoFetchMenu => Some(ArgumentAction::Option(super::options::Kind::AutoFetch)),
             Self::StartupFetchMenu => {
                 Some(ArgumentAction::Option(super::options::Kind::StartupFetch))

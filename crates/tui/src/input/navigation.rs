@@ -4,6 +4,13 @@ use super::scroll_key;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 impl Screen {
     pub(crate) fn navigate(&mut self, key: KeyEvent, root: &Cancel) -> Result<bool> {
+        if key.code == KeyCode::Esc
+            && self.repository_list_active()
+            && self.repository_marks.active()
+        {
+            self.repository_marks.finish();
+            return Ok(false);
+        }
         match key.code {
             KeyCode::F(1) => {
                 self.open_page(Page::Help);
@@ -29,6 +36,21 @@ impl Screen {
                     KeyCode::PageUp => self.select(self.selected().saturating_sub(10)),
                     KeyCode::Home => self.select(0),
                     KeyCode::End => self.select(count.saturating_sub(1)),
+                    KeyCode::Char(' ') | KeyCode::Insert if self.repository_marks.active() => {
+                        if let Some(path) = self.selected_path() {
+                            self.edit_repository_marks(
+                                crate::repository_list::selection::Edit::Toggle(path),
+                            );
+                        }
+                    }
+                    KeyCode::Enter if self.repository_marks.active() => {
+                        return self.activate(
+                            Action::RepositoryBatchMenu,
+                            self.selected_path(),
+                            self.copy_selection(),
+                            root,
+                        );
+                    }
                     KeyCode::Enter | KeyCode::Right if count > 0 => {
                         if let Some(path) = self.selected_path() {
                             self.open_repository(path);

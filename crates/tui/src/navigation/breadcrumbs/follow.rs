@@ -116,6 +116,8 @@ impl Screen {
                     | crate::Confirmation::DiscardFile { origin, .. }
                     | crate::Confirmation::Partial { origin, .. }
                     | crate::Confirmation::Remove { origin, .. }
+                    | crate::Confirmation::RemoveRepositories { origin, .. }
+                    | crate::Confirmation::RepositoryBatch { origin, .. }
                     | crate::Confirmation::Configure { origin, .. }
                     | crate::Confirmation::Mutation { origin, .. }
                     | crate::Confirmation::ReplayParents { origin, .. } => *origin,

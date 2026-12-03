@@ -34,6 +34,14 @@ fn text(record: &Record, width: u16) -> (Text<'static>, Option<usize>) {
     };
     let (scope_label, path) = match &record.spec.scope {
         TaskScope::Repository { path } => (i18n::tr!(Path), safe(&path.display().to_string())),
+        TaskScope::Repositories { paths } => (
+            i18n::tr!(TasksScope),
+            paths
+                .iter()
+                .map(|path| safe(&path.to_string_lossy()))
+                .collect::<Vec<_>>()
+                .join("\n"),
+        ),
         _ => (i18n::tr!(TasksScope), scope(record)),
     };
     let mut fields = vec![

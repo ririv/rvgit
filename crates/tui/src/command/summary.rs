@@ -116,6 +116,23 @@ impl Command {
             Action::OpenEditor => Summary::ExternalEditorOpen,
             Action::EditorSetting => Summary::ExternalEditorSetting,
             Action::FetchAll => Summary::FetchAll,
+            Action::RepositoryBatchMenu => Summary::RepositoryBatch,
+            Action::RepositoryBatch(crate::repository_list::selection::BatchAction::Fetch) => {
+                Summary::FetchAll
+            }
+            Action::RepositoryBatch(crate::repository_list::selection::BatchAction::Update(
+                action,
+            )) => {
+                use crate::repository_list::selection::BranchAction;
+                match action {
+                    BranchAction::Pull => Summary::Pull,
+                    BranchAction::Push => Summary::Push,
+                    BranchAction::Sync => Summary::Sync,
+                }
+            }
+            Action::RepositoryBatch(crate::repository_list::selection::BatchAction::Remove) => {
+                Summary::Remove
+            }
             Action::CancelCheck => Summary::CancelCheck,
             Action::Refresh => Summary::Refresh,
             Action::Settings => Summary::Settings,

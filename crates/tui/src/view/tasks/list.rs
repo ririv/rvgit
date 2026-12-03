@@ -50,7 +50,10 @@ fn reason(record: &Record, width: usize) -> Vec<Line<'static>> {
     if width <= 2 {
         return vec![];
     }
-    let reason = if matches!(record.spec.scope, TaskScope::All) {
+    let reason = if matches!(
+        record.spec.scope,
+        TaskScope::All | TaskScope::Repositories { .. }
+    ) {
         detail
     } else {
         summary.as_deref().unwrap_or(detail)

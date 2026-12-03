@@ -23,15 +23,8 @@ impl Service {
         let _lock = self.store.transaction(cancel)?;
         let mut config = self.store.config()?;
         match operation {
-            ConfigEdit::Remove(path) => {
-                let path = state::canonical(&path)?;
-                ensure!(
-                    config.repositories.contains(&path),
-                    i18n::tf!(NotInTheRepositoryList, path.display())
-                );
-                config.repositories.retain(|p| p != &path);
-                config.repository_environment.remove(&path);
-            }
+            ConfigEdit::Remove(path) => unregister(&mut config, &[path])?,
+            ConfigEdit::RemoveMany(paths) => unregister(&mut config, &paths)?,
             ConfigEdit::RepositoryEnvironment { path, edit } => {
                 let path = state::canonical(&path)?;
                 local::open(&path)?;
@@ -82,4 +75,22 @@ impl Service {
     pub fn scan(&self, request: &discovery::Request, cancel: &Cancel) -> Result<discovery::Report> {
         discovery::discover(&request.root, &request.excluded, cancel)
     }
+}
+
+fn unregister(config: &mut state::Config, paths: &[PathBuf]) -> Result<()> {
+    ensure!(!paths.is_empty(), i18n::tr!(RepositorySelectionRequired));
+    let mut removed = std::collections::BTreeSet::new();
+    for path in paths {
+        let path = state::canonical(path)?;
+        ensure!(
+            config.repositories.contains(&path),
+            i18n::tf!(NotInTheRepositoryList, path.display())
+        );
+        removed.insert(path);
+    }
+    config.repositories.retain(|path| !removed.contains(path));
+    config
+        .repository_environment
+        .retain(|path, _| !removed.contains(path));
+    Ok(())
 }

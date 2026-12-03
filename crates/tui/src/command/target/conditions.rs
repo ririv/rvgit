@@ -9,7 +9,7 @@ use engine::local::files::Area;
 impl<'a> CommandContext<'a> {
     pub(super) fn validate(&self, action: Action, target: Value<'a>) -> Target<Value<'a>> {
         // 暂存条件已经在索引目标中解析，包括按文件、按行与冲突暂存。
-        if matches!(target, Value::Index(_)) {
+        if matches!(target, Value::Index(_) | Value::Repositories(_)) {
             return Target::Ready(target);
         }
         if let Some(reason) = crate::replay::unavailable(

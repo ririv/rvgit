@@ -7,6 +7,12 @@ use std::{collections::BTreeMap, time::Instant};
 pub(crate) enum CheckTarget {
     All,
     Repository(PathBuf),
+    Selected(Vec<PathBuf>),
+}
+#[derive(Debug, Clone, Copy)]
+enum BatchScope {
+    All,
+    Selected,
 }
 #[derive(Debug, Clone)]
 pub(crate) struct Update {
@@ -15,7 +21,7 @@ pub(crate) struct Update {
     pub revision: u64,
 }
 impl Update {
-    fn from_report(path: &std::path::Path, report: domain::Report) -> Result<Self> {
+    pub(crate) fn from_report(path: &std::path::Path, report: domain::Report) -> Result<Self> {
         Ok(Self {
             revision: report.repository_revisions.get(path).copied().unwrap_or(0),
             finished_at: DateTime::parse_from_rfc3339(&report.finished_at)
@@ -65,6 +71,7 @@ enum Event {
 #[derive(Debug)]
 pub(crate) struct CheckTask {
     progress: BTreeMap<PathBuf, Progress>,
+    scope: BatchScope,
     cancel: Cancel,
     state: TaskState,
     rx: mpsc::Receiver<Event>,
@@ -122,6 +129,23 @@ enum FetchOrigin {
 }
 
 impl Screen {
+    pub(crate) fn repository_spinner(&self, path: &std::path::Path) -> Option<&'static str> {
+        if let Mode::Busy(task) = &self.mode
+            && task.active_repositories.contains(path)
+        {
+            return Some(task.animation.symbol());
+        }
+        self.check_task
+            .as_ref()
+            .filter(|task| task.checking(path))
+            .map(CheckTask::spinner)
+            .or_else(|| {
+                self.repository_tasks
+                    .get(path)
+                    .map(|task| task.animation.symbol())
+            })
+    }
+
     pub(crate) fn merge_update(&mut self, path: PathBuf, update: Update) {
         if self
             .updates
@@ -342,16 +366,21 @@ impl Screen {
             self.message = crate::message::Message::error(i18n::tr!(CheckAlreadyRunning).into());
             return;
         }
-        let paths = match &target {
-            CheckTarget::All => self.config.repositories.clone(),
-            CheckTarget::Repository(path) => vec![path.clone()],
+        let (paths, scope) = match &target {
+            CheckTarget::All => (self.config.repositories.as_slice(), BatchScope::All),
+            CheckTarget::Selected(paths) => (paths.as_slice(), BatchScope::Selected),
+            CheckTarget::Repository(_) => unreachable!("single repository fetch uses its own task"),
         };
         let progress = paths
             .iter()
             .cloned()
             .map(|path| (path, Progress::Queued))
             .collect();
-        self.auto_fetch.cancel_all();
+        match scope {
+            BatchScope::All => self.auto_fetch.cancel_all(),
+            BatchScope::Selected => self.auto_fetch.cancel_paths(paths),
+        }
+        let paths = paths.to_vec();
         self.note_fetch_started(&paths);
         let cancel = Cancel::default();
         let worker_cancel = cancel.clone();
@@ -363,17 +392,26 @@ impl Screen {
             let emit = |event| {
                 let _ = tx.send(Event::Progress(event));
             };
-            let result = match parent {
-                Some(parent) => service.retry_check_all(&worker_cancel, emit, parent),
-                None => match origin {
-                    FetchOrigin::Interactive => service.run(&worker_cancel, emit),
-                    FetchOrigin::Startup => service.fetch_on_startup(&worker_cancel, emit),
+            let result = match target {
+                CheckTarget::Selected(paths) => {
+                    service.check_selected(paths, &worker_cancel, emit, parent)
+                }
+                CheckTarget::All => match parent {
+                    Some(parent) => service.retry_check_all(&worker_cancel, emit, parent),
+                    None => match origin {
+                        FetchOrigin::Interactive => service.run(&worker_cancel, emit),
+                        FetchOrigin::Startup => service.fetch_on_startup(&worker_cancel, emit),
+                    },
                 },
+                CheckTarget::Repository(_) => {
+                    unreachable!("single repository fetch uses its own task")
+                }
             };
             let _ = tx.send(Event::Done(result));
         });
         self.check_task = Some(CheckTask {
             progress,
+            scope,
             cancel,
             state: TaskState::Running,
             rx,
@@ -484,10 +522,12 @@ impl Screen {
                     } else {
                         service::Scope::Outdated
                     };
-                    self.snapshot.report = service::CachedReport::Available {
-                        report: Box::new(report),
-                        scope,
-                    };
+                    if matches!(task.scope, BatchScope::All) {
+                        self.snapshot.report = service::CachedReport::Available {
+                            report: Box::new(report),
+                            scope,
+                        };
+                    }
                     self.message = crate::message::Message::information(format!(
                         "{} · {} {} · {} {} · {} {}",
                         i18n::tr!(HomeCheckComplete),

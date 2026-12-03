@@ -74,6 +74,9 @@ impl Screen {
             {
                 Space::Content
             }
+            Mode::Browsing if self.repository_list_active() && self.repository_marks.active() => {
+                Space::Content
+            }
             Mode::Files(_) | Mode::Changes(_) => Space::Content,
             Mode::Browser(session) if session.focus == crate::browser::Focus::Tree => {
                 Space::Content

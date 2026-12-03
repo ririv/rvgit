@@ -40,7 +40,10 @@ fn split_trace<'a>(record: &Record, detail: &'a str) -> Option<(&'a str, &'a str
 }
 
 fn parse_batch<'a>(record: &Record, detail: &'a str) -> Option<BatchFailure<'a>> {
-    if !matches!(record.spec.scope, TaskScope::All) {
+    if !matches!(
+        record.spec.scope,
+        TaskScope::All | TaskScope::Repositories { .. }
+    ) {
         return None;
     }
     let (failures, trace) = match split_trace(record, detail) {

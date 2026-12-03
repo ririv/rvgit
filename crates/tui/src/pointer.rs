@@ -68,6 +68,7 @@ pub(crate) enum Action {
     ChangesGroup(crate::files::Group),
     ToggleFile(usize),
     ToggleCommit(usize),
+    ToggleRepository(usize),
     ReplayControl(engine::operations::replay::Control),
     Select(Target, usize),
     Scroll(ScrollTarget, usize),

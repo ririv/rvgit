@@ -52,6 +52,25 @@ impl<'a> CommandContext<'a> {
             Err(reason) => Target::Unavailable(reason.into()),
         }
     }
+    fn repository_batch(&self) -> Target<&'a std::collections::BTreeSet<std::path::PathBuf>> {
+        if !self.screen.repository_list_active() || self.screen.tasks.session.open() {
+            return Target::OutOfScope(i18n::tr!(RepositoryListOnly).into());
+        }
+        let clipboard::Selection::RepositoryList(marks) = self.selection else {
+            return Target::OutOfScope(i18n::tr!(RepositoryListOnly).into());
+        };
+        let Some(paths) = marks.marks().filter(|paths| !paths.is_empty()) else {
+            return Target::Unavailable(i18n::tr!(RepositorySelectionRequired).into());
+        };
+        if paths
+            .iter()
+            .any(|path| !self.screen.config.repositories.contains(path))
+        {
+            return Target::Unavailable(i18n::tr!(CommandSelectionChanged).into());
+        }
+        Target::Ready(paths)
+    }
+
     fn provide(&self, action: Action) -> Target<Value<'a>> {
         use Requirement::*;
         let requirement = action.requirement();
@@ -68,7 +87,13 @@ impl<'a> CommandContext<'a> {
                 _ => return Target::OutOfScope(i18n::tr!(TaskCommandOutsideView).into()),
             }
         }
+        if matches!(action, Action::FetchAll | Action::Remove)
+            && matches!(self.selection, clipboard::Selection::RepositoryList(marks) if marks.active())
+        {
+            return self.repository_batch().map(Value::Repositories);
+        }
         match requirement {
+            RepositoryBatch => self.repository_batch().map(Value::Repositories),
             TaskView => self.task(action).map(Value::Task),
             Global => Target::Ready(Value::Global),
             Repository => self.repository().map(Value::Repository),

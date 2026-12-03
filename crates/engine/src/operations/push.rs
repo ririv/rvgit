@@ -15,6 +15,14 @@ use std::path::Path;
 pub fn prepare(git: &Git, path: &Path, cancel: &Cancel) -> Result<PushPlan> {
     prepare::existing(git, path, &[], cancel)
 }
+/// Prepare a fast-forward to an existing upstream. A matching tip needs no update.
+pub(crate) fn prepare_fast_forward(
+    git: &Git,
+    path: &Path,
+    cancel: &Cancel,
+) -> Result<Option<PushPlan>> {
+    prepare::fast_forward(git, path, &[], cancel)
+}
 /// Prepare against tracking references already refreshed under the repository lock.
 pub(crate) fn prepare_fetched(
     git: &Git,

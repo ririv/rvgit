@@ -122,6 +122,18 @@ impl Screen {
                 self.history_preview.offset = offset.min(self.history_preview.maximum);
             }
             Action::HistoryMenu(input) => return self.history_menu_pointer(input),
+            Action::ToggleRepository(index) => {
+                if !self.repository_list_active() || !self.repository_marks.active() {
+                    return false;
+                }
+                let Some(row) = self.rows().into_iter().nth(index) else {
+                    return false;
+                };
+                self.select(index);
+                self.edit_repository_marks(crate::repository_list::selection::Edit::Toggle(
+                    row.path,
+                ));
+            }
             Action::ToggleCommit(index) => {
                 let Mode::History(view) = &mut self.mode else {
                     return false;
@@ -494,6 +506,8 @@ impl Screen {
                     Mode::Confirm {
                         operation:
                             crate::Confirmation::DiscardFile { scroll, .. }
+                            | crate::Confirmation::RemoveRepositories { scroll, .. }
+                            | crate::Confirmation::RepositoryBatch { scroll, .. }
                             | crate::Confirmation::Mutation { scroll, .. },
                         ..
                     }

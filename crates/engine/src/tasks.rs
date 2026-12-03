@@ -21,6 +21,7 @@ use std::{
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Scope {
     All,
+    Repositories { paths: Vec<PathBuf> },
     Repository { path: PathBuf },
     Application,
 }
@@ -39,6 +40,9 @@ pub enum Retry {
     Unavailable,
     #[serde(alias = "check_all")]
     FetchAll,
+    FetchSelection {
+        paths: Vec<PathBuf>,
+    },
     #[serde(alias = "check_repository")]
     Fetch {
         path: PathBuf,

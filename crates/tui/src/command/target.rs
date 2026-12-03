@@ -14,6 +14,9 @@ use crate::{Mode, Page, Screen, changes, history};
 pub(crate) use context::CommandContext;
 use engine::local::history::Oid;
 pub(crate) use execution::partial::PreparedPartial;
+pub(crate) use execution::repositories::{
+    Plan as RepositoryBatchPlan, Report as RepositoryBatchReport,
+};
 pub(crate) use execution::{Execution, Permit as ExecutionPermit};
 use index_request::IndexRequest;
 pub(crate) use resolved::Resolved;
@@ -39,6 +42,7 @@ pub(super) enum Requirement {
     WorktreeEntry,
     HistoryGraph,
     ListSelection,
+    RepositoryBatch,
     CommitSelection,
     MergeCommit,
     StashDetail,
@@ -149,6 +153,7 @@ impl Action {
             BranchFilterMenu | BranchFilter(_) => Requirement::BranchList,
             LogMore => Requirement::HistoryGraph,
             Select(_) => Requirement::ListSelection,
+            RepositoryBatchMenu | RepositoryBatch(_) => Requirement::RepositoryBatch,
             Replay(_) | ResetMenu | ResetBranch(_) => Requirement::CommitSelection,
             LogParent => Requirement::MergeCommit,
             StashPreviewMenu | StashPreview(_) => Requirement::StashDetail,

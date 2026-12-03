@@ -1,9 +1,52 @@
 //! Background execution, progress, cancellation, and result transitions.
 use super::*;
+use std::path::Path;
+
+pub(super) struct WorkerProgress {
+    reporter: engine::tasks::Reporter,
+    tx: mpsc::Sender<WorkerEvent>,
+}
+
+impl WorkerProgress {
+    pub(crate) fn repository<T>(
+        &self,
+        service: &Service,
+        path: &Path,
+        run: impl FnOnce() -> Result<T>,
+    ) -> Result<T> {
+        self.reporter.progress(path.display().to_string())?;
+        let _ = self
+            .tx
+            .send(WorkerEvent::RepositoryStarted(path.to_owned()));
+        let result = run();
+        let update = service.store.repository_report(path).and_then(|report| {
+            report
+                .map(|report| checks::Update::from_report(path, report))
+                .transpose()
+        });
+        let (update, result) = match (update, result) {
+            (Ok(update), result) => (update.map(Box::new), result),
+            (Err(error), Ok(_)) => (None, Err(error.context(i18n::tr!(RefreshFailed)))),
+            (Err(refresh), Err(operation)) => (
+                None,
+                Err(operation.context(format!("{} · {refresh:#}", i18n::tr!(RefreshFailed)))),
+            ),
+        };
+        let _ = self.tx.send(WorkerEvent::RepositoryFinished {
+            path: path.to_owned(),
+            update,
+        });
+        result
+    }
+}
+
 impl Pending {
     pub(super) fn tick(&mut self, now: std::time::Instant) -> bool {
         let changed = self.feedback.tick(now);
-        if self.feedback.visible() || self.state == TaskState::Cancelling {
+        if self.feedback.visible()
+            || self.state == TaskState::Cancelling
+            || !self.active_repositories.is_empty()
+        {
             changed | self.animation.tick(now)
         } else {
             changed
@@ -15,9 +58,21 @@ impl Screen {
         &mut self,
         title: &str,
         effect: Effect,
-        task: impl FnOnce(Arc<Service>, Cancel, mpsc::Sender<WorkerEvent>) -> Result<Outcome>
+        task: impl FnOnce(Arc<Service>, Cancel, engine::tasks::Reporter) -> Result<Outcome>
         + Send
         + 'static,
+    ) {
+        self.start_scoped(title, effect, None, move |service, cancel, progress| {
+            task(service, cancel, progress.reporter)
+        });
+    }
+
+    pub(super) fn start_scoped(
+        &mut self,
+        title: &str,
+        effect: Effect,
+        scope: Option<engine::tasks::Scope>,
+        task: impl FnOnce(Arc<Service>, Cancel, WorkerProgress) -> Result<Outcome> + Send + 'static,
     ) {
         let input = view::input::Snapshot::capture(self);
         let origin = Box::new(self.take_mode());
@@ -29,13 +84,20 @@ impl Screen {
         let service = self.service.clone();
         let (tx, rx) = mpsc::channel();
         let language = i18n::language();
-        let spec =
+        let mut spec =
             crate::task_center::spec(title, self.scope_path(), engine::tasks::Retry::Unavailable);
+        if let Some(scope) = scope {
+            spec.scope = scope;
+        }
         let handle = thread::spawn(move || {
             let _language = i18n::using(language);
             let result = (|| {
                 let run = engine::tasks::Run::begin(&service.store, spec.clone(), &task_cancel)?;
-                let result = task(service, task_cancel.clone(), tx.clone());
+                let progress = WorkerProgress {
+                    reporter: run.reporter(),
+                    tx: tx.clone(),
+                };
+                let result = task(service, task_cancel.clone(), progress);
                 run.finish(crate::task_center::outcome(
                     &result,
                     &task_cancel,
@@ -52,6 +114,7 @@ impl Screen {
             cancel,
             state: TaskState::Running,
             rx,
+            active_repositories: BTreeSet::new(),
             handle,
             origin,
             animation: spinner::Spinner::new(now),
@@ -70,31 +133,55 @@ impl Screen {
             },
             _ => false,
         };
-        self.commit_generator.tick()
-            | waiting
-            | match &mut self.mode {
-                Mode::Busy(pending) => pending.tick(std::time::Instant::now()),
-                _ => self
-                    .repository_tasks
-                    .values_mut()
-                    .fold(false, |changed, task| {
-                        task.animation.tick(std::time::Instant::now()) | changed
-                    }),
-            }
+        let now = std::time::Instant::now();
+        let foreground = match &mut self.mode {
+            Mode::Busy(pending) => pending.tick(now),
+            _ => false,
+        };
+        let background = self
+            .repository_tasks
+            .values_mut()
+            .fold(false, |changed, task| task.animation.tick(now) | changed);
+        self.commit_generator.tick() | waiting | foreground | background
     }
     pub(super) fn poll(&mut self, root: &Cancel) -> bool {
         let mut changed = false;
         let mut result = None;
+        let mut updates = Vec::new();
         if let Mode::Busy(pending) = &mut self.mode {
-            match pending.rx.try_recv() {
-                Ok(WorkerEvent::Done(value)) => result = Some(value),
-                Err(mpsc::TryRecvError::Empty) => {}
-                Err(mpsc::TryRecvError::Disconnected) => {
-                    result = Some(Err(anyhow::anyhow!(i18n::tr!(
-                        BackgroundWorkerTerminatedUnexpectedly
-                    ))))
+            loop {
+                match pending.rx.try_recv() {
+                    Ok(WorkerEvent::RepositoryStarted(path)) => {
+                        pending.active_repositories.insert(path);
+                        changed = true;
+                    }
+                    Ok(WorkerEvent::RepositoryFinished { path, update }) => {
+                        pending.active_repositories.remove(&path);
+                        if let Some(update) = update {
+                            updates.push((path, update));
+                        }
+                        changed = true;
+                    }
+                    Ok(WorkerEvent::Done(value)) => {
+                        result = Some(value);
+                        break;
+                    }
+                    Err(mpsc::TryRecvError::Empty) => break,
+                    Err(mpsc::TryRecvError::Disconnected) => {
+                        result = Some(Err(anyhow::anyhow!(i18n::tr!(
+                            BackgroundWorkerTerminatedUnexpectedly
+                        ))));
+                        break;
+                    }
                 }
             }
+        }
+        if !updates.is_empty() {
+            let selected = self.selected_path();
+            for (path, update) in updates {
+                self.merge_update(path, *update);
+            }
+            self.focus(selected);
         }
 
         if let Some(result) = result {
@@ -183,6 +270,47 @@ impl Screen {
             }
             Outcome::ReplayPrepared { preparation, draft } => {
                 self.replay_prepared(*preparation, draft, origin)
+            }
+            Outcome::RepositoryBatchPrepared(plan) => {
+                self.mode = origin;
+                if let Err(error) = self.reload(root) {
+                    self.error(i18n::tr!(RefreshFailed), error);
+                } else if plan.ready() {
+                    self.mode = Mode::Confirm {
+                        operation: Confirmation::RepositoryBatch {
+                            plan,
+                            origin: Box::new(self.take_mode()),
+                            scroll: 0,
+                        },
+                        choice: crate::confirmation::Choice::Return,
+                    };
+                } else if plan.blocked() {
+                    self.error(
+                        i18n::tr!(RepositoryBatchNoneReady),
+                        anyhow::anyhow!("{}", plan.review()),
+                    );
+                } else {
+                    self.message = crate::message::Message::information(
+                        i18n::tr!(RepositoryBatchCurrent).into(),
+                    );
+                }
+            }
+            Outcome::RepositoryBatchCompleted(report) => {
+                self.mode = origin;
+                let refreshed = self.reload(root);
+                if report.failed() {
+                    let mut detail = format!("{}\n\n{}", report.summary(), report.detail());
+                    if let Err(error) = refreshed {
+                        detail.push_str(&format!("\n\n{} · {error:#}", i18n::tr!(RefreshFailed)));
+                    }
+                    self.error(report.action().label(), anyhow::anyhow!("{detail}"));
+                } else {
+                    self.message = crate::message::Message::information(report.summary());
+                    if let Err(error) = refreshed {
+                        self.message
+                            .append_error(&i18n::tf!(RefreshFailedE, e = error));
+                    }
+                }
             }
             Outcome::MutationPrepared { plan, draft } => {
                 if let engine::operations::mutation::Plan::Stash(

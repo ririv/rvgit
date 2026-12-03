@@ -311,6 +311,15 @@ impl Service {
         let _lock = self.repository_lock(path, cancel)?;
         operations::push::prepare(&self.git, path, cancel)
     }
+    /// Review an existing upstream without offering to create or force-update it.
+    pub fn prepare_fast_forward_push(
+        &self,
+        path: &Path,
+        cancel: &Cancel,
+    ) -> Result<Option<PushPlan>> {
+        let _lock = self.repository_lock(path, cancel)?;
+        operations::push::prepare_fast_forward(&self.git, path, cancel)
+    }
     pub fn prepare_interactive_push(
         &self,
         path: &Path,

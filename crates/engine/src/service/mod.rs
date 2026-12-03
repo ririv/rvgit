@@ -127,6 +127,7 @@ impl Service {
 #[derive(Debug, Clone)]
 pub enum ConfigEdit {
     Remove(PathBuf),
+    RemoveMany(Vec<PathBuf>),
     RepositoryEnvironment {
         path: PathBuf,
         edit: crate::git_environment::Edit,

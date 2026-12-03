@@ -583,6 +583,8 @@ impl Screen {
             Mode::Confirm {
                 operation: Confirmation::ReplayParents { .. }
                     | Confirmation::DiscardFile { .. }
+                    | Confirmation::RemoveRepositories { .. }
+                    | Confirmation::RepositoryBatch { .. }
                     | Confirmation::Mutation { .. },
                 ..
             }

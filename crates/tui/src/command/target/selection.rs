@@ -9,6 +9,10 @@ use engine::local::{files::Files, history::Oid};
 use std::sync::Arc;
 
 pub(super) enum Selection<'a> {
+    Repositories {
+        screen: &'a Screen,
+        focused: Option<&'a std::path::Path>,
+    },
     History(&'a history::Session),
     Files(&'a FileSession),
 }
@@ -20,6 +24,7 @@ pub(super) enum HistoryEdit {
 }
 
 pub(super) enum Prepared {
+    Repositories(crate::repository_list::selection::Edit),
     History {
         source: u64,
         edit: HistoryEdit,
@@ -33,6 +38,15 @@ pub(super) enum Prepared {
 impl<'a> CommandContext<'a> {
     pub(super) fn list_selection(&self, action: SelectionAction) -> Target<Selection<'a>> {
         match self.selection {
+            clipboard::Selection::RepositoryList(_) if self.screen.repository_list_active() => {
+                if action != SelectionAction::Clear && self.repository.is_none() {
+                    return Target::Unavailable(i18n::tr!(SelectARepositoryFirst).into());
+                }
+                Target::Ready(Selection::Repositories {
+                    screen: self.screen,
+                    focused: self.repository,
+                })
+            }
             clipboard::Selection::Log(
                 clipboard::CommitSelection::Graph { .. }
                 | clipboard::CommitSelection::Unavailable(_),
@@ -78,6 +92,25 @@ impl Selection<'_> {
     ) -> Result<Prepared> {
         let changed = || anyhow!(i18n::tr!(CommandSelectionChanged));
         Ok(match self {
+            Self::Repositories { screen, focused } => {
+                use crate::repository_list::selection::Edit;
+                Prepared::Repositories(match action {
+                    SelectionAction::Toggle => {
+                        let path = focused.ok_or_else(changed)?;
+                        ensure!(
+                            screen
+                                .config
+                                .repositories
+                                .iter()
+                                .any(|registered| registered == path),
+                            i18n::tr!(CommandSelectionChanged)
+                        );
+                        Edit::Toggle(path.to_owned())
+                    }
+                    SelectionAction::All => Edit::Add(screen.visible_repository_paths()),
+                    SelectionAction::Clear => Edit::Clear,
+                })
+            }
             Self::History(graph) => Prepared::History {
                 source: graph.source,
                 edit: match action {
@@ -113,6 +146,14 @@ impl Prepared {
     pub(super) fn execute(self, screen: &mut Screen, _permit: &ExecutionPermit) -> Result<()> {
         let changed = || anyhow!(i18n::tr!(CommandSelectionChanged));
         match self {
+            Self::Repositories(edit) => {
+                ensure!(
+                    screen.repository_list_active(),
+                    i18n::tr!(CommandSelectionChanged)
+                );
+                screen.edit_repository_marks(edit);
+                Ok(())
+            }
             Self::History { source, edit } => {
                 let Mode::History(view) = &mut screen.mode else {
                     return Err(changed());

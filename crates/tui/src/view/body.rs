@@ -202,6 +202,33 @@ pub(crate) fn render_body(frame: &mut Frame, screen: &mut Screen, area: Rect) {
                     engine::scheduler::Control::Apply => i18n::tr!(ScheduleApplyConfirmation),
                 }
                 .into(),
+                Confirmation::RepositoryBatch { plan, scroll, .. } => {
+                    text_view(
+                        frame,
+                        area,
+                        &multiline(&plan.review()),
+                        scroll,
+                        i18n::tr!(ConfirmOperation),
+                        &mut screen.pointer,
+                    );
+                    return;
+                }
+                Confirmation::RemoveRepositories { paths, scroll, .. } => {
+                    let mut review = i18n::tr!(RepositoryBatchRemoveReview).to_owned();
+                    for path in paths {
+                        review.push('\n');
+                        review.push_str(&safe(&path.to_string_lossy()));
+                    }
+                    text_view(
+                        frame,
+                        area,
+                        &review,
+                        scroll,
+                        i18n::tr!(ConfirmOperation),
+                        &mut screen.pointer,
+                    );
+                    return;
+                }
                 Confirmation::Remove { path, .. } => i18n::tf!(
                     UnregisterRepositoryFilesOnDiskAreRetained,
                     safe(&path.to_string_lossy())

@@ -19,6 +19,34 @@ impl Execution {
                     screen.message = crate::message::Message::error(error.to_string());
                 }
             }
+            Request::RepositoryBatchMenu => screen.open_option_menu(
+                crate::command::options::Kind::RepositoryBatch,
+                screen.selected_path(),
+                selection,
+            ),
+            Request::RepositoryBatch { action, paths } => {
+                use crate::repository_list::selection::BatchAction;
+                match action {
+                    BatchAction::Fetch => {
+                        screen.start_check(crate::checks::CheckTarget::Selected(paths))
+                    }
+                    BatchAction::Update(action) => {
+                        screen.prepare_repository_batch(action, paths, &permit)
+                    }
+                    BatchAction::Remove => {
+                        let origin = Box::new(screen.take_mode());
+                        screen.mode = Mode::Confirm {
+                            operation: crate::Confirmation::RemoveRepositories {
+                                paths,
+                                origin,
+                                scroll: 0,
+                            },
+                            choice: Default::default(),
+                        };
+                        screen.message.clear();
+                    }
+                }
+            }
             Request::Worktree { repository, entry } => match action {
                 Action::WorktreeOpen => {
                     match std::sync::Arc::make_mut(&mut screen.service).authorize_worktree(

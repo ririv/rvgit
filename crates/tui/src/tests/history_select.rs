@@ -145,10 +145,12 @@ fn the_selection_limit_is_atomic_and_clear_remains_available_above_it() {
 }
 
 #[test]
-fn selection_children_require_a_history_graph_and_cannot_modify_repository_files() {
+fn selection_children_require_a_selectable_list_and_cannot_modify_repository_files() {
     let f = support::Fixture::create();
     let (_home, mut s) = fixture(vec![f.repo.clone()]);
     let index = std::fs::read(f.repo.join(".git/index")).unwrap();
+    command(&mut s, "help");
+    assert_eq!(s.page, Page::Help);
     for name in ["select all", "select clear"] {
         command(&mut s, name);
         assert!(matches!(s.mode, Mode::Browsing));

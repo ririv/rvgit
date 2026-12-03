@@ -18,7 +18,10 @@ enum Intent {
 impl Intent {
     fn option(action: Action) -> Self {
         match action {
-            Action::ResetBranch(_) => Self::Review,
+            Action::ResetBranch(_)
+            | Action::RepositoryBatch(crate::repository_list::selection::BatchAction::Update(_)) => {
+                Self::Review
+            }
             _ => Self::Apply,
         }
     }

@@ -721,6 +721,22 @@ pub enum Message {
     RepositoryListOnly,
     GitNotFoundOnPath,
     RepositoryListHint,
+    RepositorySelectionHint,
+    RepositorySelectionRequired,
+    RepositoryMarked,
+    RepositoryBatchMenu,
+    RepositoryBatchFetch,
+    RepositoryBatchPull,
+    RepositoryBatchPush,
+    RepositoryBatchSync,
+    RepositoryBatchReady,
+    RepositoryBatchCurrent,
+    RepositoryBatchBlocked,
+    RepositoryBatchNotRun,
+    RepositoryBatchNoneReady,
+    RepositoryBatchRemove,
+    RepositoryBatchRemoveReview,
+    CommandTargetRepositories,
     RepositoryListNoMatches,
     InvalidScheduleAnchor,
     AmbiguousScheduleAnchor,
@@ -1311,7 +1327,7 @@ pub enum Message {
     ScanAndImportRepositoryList,
     SaveCheckInterval,
     SaveAutomaticPushPolicy,
-    SetCheckConcurrencyLimit132,
+    SetRepositoryConcurrencyLimit,
     ApplySystemScheduleWithoutStartingACheck,
     ShowHelp,
     Quit,
@@ -2996,9 +3012,11 @@ impl Message {
             (Self::SettingsConcurrency, Language::English) => "Concurrent repositories",
             (Self::SettingsConcurrency, Language::Chinese) => "并发仓库数",
             (Self::SettingsConcurrencyHint, Language::English) => {
-                "Maximum repositories checked at once · 1–32"
+                "Maximum repositories processed at once · 1–32"
             }
-            (Self::SettingsConcurrencyHint, Language::Chinese) => "同时检查的仓库数量，上限 32",
+            (Self::SettingsConcurrencyHint, Language::Chinese) => {
+                "可同时执行操作的仓库数，范围 1 至 32"
+            }
             (Self::SettingsChineseTrigger, Language::English) => "Chinese command trigger",
             (Self::SettingsChineseTrigger, Language::Chinese) => "中文命令触发",
             (Self::SettingsChineseTriggerHint, Language::English) => {
@@ -3698,8 +3716,56 @@ impl Message {
                 "No executable Git was found on the process PATH"
             }
             (Self::GitNotFoundOnPath, Language::Chinese) => "进程的 PATH 中找不到可执行的 Git",
-            (Self::RepositoryListHint, Language::English) => "↑↓ select · Enter open",
-            (Self::RepositoryListHint, Language::Chinese) => "↑↓选择 · Enter 打开",
+            (Self::RepositoryListHint, Language::English) => {
+                "↑↓ select · Enter open · /select mark"
+            }
+            (Self::RepositoryListHint, Language::Chinese) => "↑↓选择 · Enter 打开 · /select 多选",
+            (Self::RepositorySelectionHint, Language::English) => {
+                "Space mark · Ctrl+A toggle visible · Enter actions · Esc finish"
+            }
+            (Self::RepositorySelectionHint, Language::Chinese) => {
+                "空格勾选 · Ctrl+A 切换可见项 · Enter 操作 · Esc 退出多选"
+            }
+            (Self::RepositorySelectionRequired, Language::English) => {
+                "Mark at least one repository first"
+            }
+            (Self::RepositorySelectionRequired, Language::Chinese) => "请先勾选至少一个仓库",
+            (Self::RepositoryMarked, Language::English) => "Selected",
+            (Self::RepositoryMarked, Language::Chinese) => "已选",
+            (Self::RepositoryBatchMenu, Language::English) => "Actions for selected repositories",
+            (Self::RepositoryBatchMenu, Language::Chinese) => "已选仓库操作",
+            (Self::RepositoryBatchFetch, Language::English) => "Fetch selected repositories",
+            (Self::RepositoryBatchFetch, Language::Chinese) => "获取已选仓库的远程信息",
+            (Self::RepositoryBatchPull, Language::English) => "Pull selected repositories",
+            (Self::RepositoryBatchPull, Language::Chinese) => "拉取已选仓库",
+            (Self::RepositoryBatchPush, Language::English) => "Push selected repositories",
+            (Self::RepositoryBatchPush, Language::Chinese) => "推送已选仓库",
+            (Self::RepositoryBatchSync, Language::English) => "Sync selected repositories",
+            (Self::RepositoryBatchSync, Language::Chinese) => "同步已选仓库",
+            (Self::RepositoryBatchReady, Language::English) => "Ready",
+            (Self::RepositoryBatchReady, Language::Chinese) => "可执行",
+            (Self::RepositoryBatchCurrent, Language::English) => "No update needed",
+            (Self::RepositoryBatchCurrent, Language::Chinese) => "无需更新",
+            (Self::RepositoryBatchBlocked, Language::English) => "Blocked",
+            (Self::RepositoryBatchBlocked, Language::Chinese) => "无法执行",
+            (Self::RepositoryBatchNotRun, Language::English) => "Not run",
+            (Self::RepositoryBatchNotRun, Language::Chinese) => "未执行",
+            (Self::RepositoryBatchNoneReady, Language::English) => {
+                "No selected repository can run this operation"
+            }
+            (Self::RepositoryBatchNoneReady, Language::Chinese) => {
+                "已选仓库中没有可执行此操作的仓库"
+            }
+            (Self::RepositoryBatchRemove, Language::English) => "Unregister selected repositories",
+            (Self::RepositoryBatchRemove, Language::Chinese) => "取消登记已选仓库",
+            (Self::RepositoryBatchRemoveReview, Language::English) => {
+                "Unregister these repositories? Files on disk are kept."
+            }
+            (Self::RepositoryBatchRemoveReview, Language::Chinese) => {
+                "取消登记以下仓库？磁盘上的文件将保留。"
+            }
+            (Self::CommandTargetRepositories, Language::English) => "{count} repositories",
+            (Self::CommandTargetRepositories, Language::Chinese) => "{count} 个仓库",
             (Self::RepositoryListNoMatches, Language::English) => {
                 "No matches; edit search or /repos filter"
             }
@@ -4793,13 +4859,13 @@ impl Message {
                 "Check process: {}\nRepositories: {}\nConcurrency: {}\n"
             }
             (Self::CheckProcessRepositoriesAndConcurrency, Language::Chinese) => {
-                "检查进程：{}\n仓库数量：{}\n检查并发：{}\n"
+                "检查进程：{}\n仓库数量：{}\n并发仓库数：{}\n"
             }
             (Self::SystemScheduleCheckProcessConfiguredIntervalEvery, Language::English) => {
                 "System schedule: {}\nCheck process: {}\nConfigured interval: {}\nRepositories: {}\nConcurrency: {}\nAutomatic push: {}\n"
             }
             (Self::SystemScheduleCheckProcessConfiguredIntervalEvery, Language::Chinese) => {
-                "系统任务：{}\n检查进程：{}\n配置频率：{}\n仓库数量：{}\n检查并发：{}\n自动推送：{}\n"
+                "系统任务：{}\n检查进程：{}\n配置频率：{}\n仓库数量：{}\n并发仓库数：{}\n自动推送：{}\n"
             }
             (Self::Loaded, Language::English) => "Loaded",
             (Self::Loaded, Language::Chinese) => "已加载",
@@ -5524,10 +5590,12 @@ impl Message {
             (Self::SaveCheckInterval, Language::Chinese) => "保存检查频率",
             (Self::SaveAutomaticPushPolicy, Language::English) => "Save automatic push policy",
             (Self::SaveAutomaticPushPolicy, Language::Chinese) => "保存自动推送策略",
-            (Self::SetCheckConcurrencyLimit132, Language::English) => {
-                "Set check concurrency limit (1–32)"
+            (Self::SetRepositoryConcurrencyLimit, Language::English) => {
+                "Set repository operation concurrency (1–32)"
             }
-            (Self::SetCheckConcurrencyLimit132, Language::Chinese) => "设置并发检查上限（1 至 32）",
+            (Self::SetRepositoryConcurrencyLimit, Language::Chinese) => {
+                "设置仓库操作并发上限（1 至 32）"
+            }
             (Self::ApplySystemScheduleWithoutStartingACheck, Language::English) => {
                 "Apply system schedule"
             }
@@ -6520,6 +6588,12 @@ macro_rules! tf {
             $crate::Language::Chinese => format!("{count} 行" $(, $($args)*)?),
         }
     };
+    (CommandTargetRepositories $(, $($args:tt)*)?) => {
+        match $crate::language() {
+            $crate::Language::English => format!("{count} repositories" $(, $($args)*)?),
+            $crate::Language::Chinese => format!("{count} 个仓库" $(, $($args)*)?),
+        }
+    };
     (CommandTargetCommits $(, $($args:tt)*)?) => {
         match $crate::language() {
             $crate::Language::English => format!("{count} commits" $(, $($args)*)?),
@@ -6764,13 +6838,13 @@ macro_rules! tf {
     (CheckProcessRepositoriesAndConcurrency $(, $($args:tt)*)?) => {
         match $crate::language() {
             $crate::Language::English => format!("Check process: {}\nRepositories: {}\nConcurrency: {}\n" $(, $($args)*)?),
-            $crate::Language::Chinese => format!("检查进程：{}\n仓库数量：{}\n检查并发：{}\n" $(, $($args)*)?),
+            $crate::Language::Chinese => format!("检查进程：{}\n仓库数量：{}\n并发仓库数：{}\n" $(, $($args)*)?),
         }
     };
     (SystemScheduleCheckProcessConfiguredIntervalEvery $(, $($args:tt)*)?) => {
         match $crate::language() {
             $crate::Language::English => format!("System schedule: {}\nCheck process: {}\nConfigured interval: {}\nRepositories: {}\nConcurrency: {}\nAutomatic push: {}\n" $(, $($args)*)?),
-            $crate::Language::Chinese => format!("系统任务：{}\n检查进程：{}\n配置频率：{}\n仓库数量：{}\n检查并发：{}\n自动推送：{}\n" $(, $($args)*)?),
+            $crate::Language::Chinese => format!("系统任务：{}\n检查进程：{}\n配置频率：{}\n仓库数量：{}\n并发仓库数：{}\n自动推送：{}\n" $(, $($args)*)?),
         }
     };
     (ScheduledIntervalEveryHours $(, $($args:tt)*)?) => {

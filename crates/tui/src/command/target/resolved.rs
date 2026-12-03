@@ -33,6 +33,7 @@ pub(super) enum Value<'a> {
     Task(crate::task_center::Operation),
     Global,
     Repository(&'a Path),
+    Repositories(&'a std::collections::BTreeSet<PathBuf>),
     Destination(Destination<'a>),
     Clipboard(clipboard::Scope),
     File(File<'a>),
@@ -72,6 +73,9 @@ impl Resolved<'_> {
     pub fn label(&self, action: crate::Action, selection: &clipboard::Selection) -> Option<String> {
         match &self.value {
             Value::Refresh(target) => Some(target.label().into()),
+            Value::Repositories(paths) => {
+                Some(i18n::tf!(CommandTargetRepositories, count = paths.len()))
+            }
             Value::Previewable(target) => {
                 use crate::browser::opening::Presentation;
                 Some(

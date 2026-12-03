@@ -28,6 +28,8 @@ impl Screen {
             | Action::Discard
             | Action::DiscardFile
             | Action::Select(_)
+            | Action::RepositoryBatchMenu
+            | Action::RepositoryBatch(_)
             | Action::LogMore
             | Action::LogParent
             | Action::BrowserDiff

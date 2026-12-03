@@ -141,6 +141,23 @@ impl Screen {
                     },
                 );
             }
+            Confirmation::RepositoryBatch { plan, origin, .. } => {
+                self.mode = *origin;
+                self.execute_repository_batch(*plan);
+            }
+            Confirmation::RemoveRepositories { paths, origin, .. } => {
+                self.mode = *origin;
+                self.start(
+                    i18n::tr!(RepositoryBatchRemove),
+                    Effect::Configuration,
+                    move |service, cancel, _| {
+                        service.configure_with_cancel(ConfigEdit::RemoveMany(paths), &cancel)?;
+                        Ok(Outcome::Text(
+                            i18n::tr!(RepositoryUnregisteredFilesRetained).into(),
+                        ))
+                    },
+                );
+            }
             Confirmation::Configure {
                 command,
                 value,

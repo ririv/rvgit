@@ -131,6 +131,7 @@ pub(crate) enum Selection {
     #[default]
     None,
     Repository,
+    RepositoryList(crate::repository_list::Marks),
     Task(String),
     Browser {
         working: Option<crate::working_target::Target>,
@@ -182,7 +183,7 @@ impl Selection {
     pub fn copy_scope(&self) -> Option<Scope> {
         Some(match self {
             Self::None | Self::Task(_) | Self::Worktree(_) => return None,
-            Self::Repository => Scope::Repository,
+            Self::Repository | Self::RepositoryList(_) => Scope::Repository,
             Self::Browser { .. } => Scope::Browser,
             Self::Diff { .. } | Self::HistoricalDiff { .. } => Scope::Diff,
             Self::Log(_) => Scope::Log,
@@ -194,6 +195,7 @@ impl Selection {
     pub fn directory_target(&self, root: &Path) -> Option<PathBuf> {
         match self {
             Self::Repository
+            | Self::RepositoryList(_)
             | Self::Log(_)
             | Self::HistoricalDiff { .. }
             | Self::Branch(_)
@@ -203,7 +205,7 @@ impl Selection {
     }
     pub fn editor_target(&self, root: &Path) -> Option<PathBuf> {
         match self {
-            Self::Repository => Some(root.to_owned()),
+            Self::Repository | Self::RepositoryList(_) => Some(root.to_owned()),
             _ => self.working_target().map(|target| target.path(root)),
         }
     }
@@ -498,11 +500,10 @@ impl Screen {
                 }
             }
             Mode::Management(_) => Selection::Repository,
-            Mode::Browsing
-                if matches!(self.page, crate::Page::Repositories | crate::Page::Detail) =>
-            {
-                Selection::Repository
+            Mode::Browsing if self.page == crate::Page::Repositories => {
+                Selection::RepositoryList(self.repository_marks.clone())
             }
+            Mode::Browsing if self.page == crate::Page::Detail => Selection::Repository,
             _ => Selection::None,
         }
     }

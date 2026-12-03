@@ -52,9 +52,17 @@ fn failure_kind(error: &str) -> FailureKind {
 fn repository_table(frame: &mut Frame, screen: &mut Screen, area: Rect) {
     let rows = screen.rows();
     let selection = row_selection(screen.repository_viewport.selected(), rows.len());
+    let marks = screen.repository_marks.marks();
+    let marked = marks.map(|marks| format!(" · {} {}", i18n::tr!(RepositoryMarked), marks.len()));
+    let title = format!(
+        "{} · {}{}",
+        i18n::tr!(Repositories),
+        rows.len(),
+        marked.as_deref().unwrap_or("")
+    );
     let content = heading::render(
         frame,
-        format!("{} · {}", i18n::tr!(Repositories), rows.len()),
+        title,
         screen.filter,
         screen.order,
         area,
@@ -73,7 +81,13 @@ fn repository_table(frame: &mut Frame, screen: &mut Screen, area: Rect) {
         .max()
         .unwrap_or(0);
     let name_column = Rect::new(content.x, content.y, widths[0], content.height);
-    let names_window = crate::horizontal::Columns::new(name_column, 2, 0).scroll(
+    let checkbox_width = if marks.is_some() {
+        super::checkbox::WIDTH
+    } else {
+        0
+    };
+    let prefix_width = 2 + usize::from(checkbox_width + u16::from(marks.is_some()));
+    let names_window = crate::horizontal::Columns::new(name_column, prefix_width, 0).scroll(
         frame,
         area,
         &mut screen.pointer,
@@ -86,17 +100,7 @@ fn repository_table(frame: &mut Frame, screen: &mut Screen, area: Rect) {
         .enumerate()
         .map(|(index, row)| {
             let execution = screen.repository_status(&row.path);
-            let running = screen
-                .check_task
-                .as_ref()
-                .filter(|task| task.checking(&row.path))
-                .map(|task| task.spinner())
-                .or_else(|| {
-                    screen
-                        .repository_tasks
-                        .get(&row.path)
-                        .map(|task| task.animation.symbol())
-                });
+            let running = screen.repository_spinner(&row.path);
             let unavailable = screen.live.unavailable(&row.path);
             let name_style = if unavailable {
                 Style::default().fg(BAD)
@@ -117,23 +121,37 @@ fn repository_table(frame: &mut Frame, screen: &mut Screen, area: Rect) {
                     Cell::from(
                         names_window.line(
                             &Line::from(
-                                std::iter::once(Span::styled(
-                                    format!("{} ", running.unwrap_or(execution.symbol())),
-                                    Style::default().fg(if running.is_some() {
-                                        ACCENT
-                                    } else {
-                                        status::color(execution)
-                                    }),
-                                ))
-                                .chain(
-                                    highlight::line(
-                                        Line::from(Span::styled(names[index].clone(), name_style)),
-                                        &screen.query,
-                                        Emphasis::at(index, selection),
+                                marks
+                                    .into_iter()
+                                    .flat_map(|marks| {
+                                        super::checkbox::spans(if marks.contains(&row.path) {
+                                            crate::files::CheckState::Checked
+                                        } else {
+                                            crate::files::CheckState::Unchecked
+                                        })
+                                        .into_iter()
+                                        .chain(std::iter::once(Span::raw(" ")))
+                                    })
+                                    .chain(std::iter::once(Span::styled(
+                                        format!("{} ", running.unwrap_or(execution.symbol())),
+                                        Style::default().fg(if running.is_some() {
+                                            ACCENT
+                                        } else {
+                                            status::color(execution)
+                                        }),
+                                    )))
+                                    .chain(
+                                        highlight::line(
+                                            Line::from(Span::styled(
+                                                names[index].clone(),
+                                                name_style,
+                                            )),
+                                            &screen.query,
+                                            Emphasis::at(index, selection),
+                                        )
+                                        .spans,
                                     )
-                                    .spans,
-                                )
-                                .collect::<Vec<_>>(),
+                                    .collect::<Vec<_>>(),
                             ),
                             None,
                         ),
@@ -193,6 +211,22 @@ fn repository_table(frame: &mut Frame, screen: &mut Screen, area: Rect) {
         screen.repository_viewport.offset(),
         crate::pointer::Target::Repositories,
     );
+    if checkbox_width > 0 {
+        for (row, index) in (screen.repository_viewport.offset()..rows.len())
+            .take(usize::from(inner.height))
+            .enumerate()
+        {
+            screen.pointer.button(
+                Rect::new(
+                    inner.x,
+                    inner.y + row as u16,
+                    inner.width.min(checkbox_width),
+                    1,
+                ),
+                crate::pointer::Action::ToggleRepository(index),
+            );
+        }
+    }
     if rows.is_empty() {
         frame.render_widget(
             Paragraph::new(if screen.config.repositories.is_empty() {

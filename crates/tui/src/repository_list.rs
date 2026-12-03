@@ -1,8 +1,10 @@
 //! Session-local filters and persisted repository ordering share command transitions.
+pub(crate) mod selection;
 mod status;
 use crate::{Mode, Page, Row, Screen};
 use chrono::{DateTime, FixedOffset};
 use engine::{domain::RepositoryResult, service::CachedReport};
+pub(crate) use selection::Marks;
 pub(crate) use status::{Counts, Status};
 use std::{borrow::Cow, cmp::Reverse, path::Path};
 

@@ -24,6 +24,13 @@ impl Controller {
     pub fn running(&self, path: &Path) -> bool {
         self.workers.contains_key(path)
     }
+    pub fn cancel_paths(&self, paths: &[PathBuf]) {
+        for path in paths {
+            if let Some(worker) = self.workers.get(path) {
+                worker.cancel.cancel();
+            }
+        }
+    }
     pub fn cancel_all(&self) {
         for worker in self.workers.values() {
             worker.cancel.cancel();
@@ -170,6 +177,7 @@ impl Screen {
                         task.active()
                             && match &task.spec.scope {
                                 Scope::All => true,
+                                Scope::Repositories { paths } => paths.contains(path),
                                 Scope::Repository { path: active } => active == path,
                                 Scope::Application => false,
                             }

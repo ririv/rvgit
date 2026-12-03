@@ -96,7 +96,7 @@ use files::FileSession;
 use ratatui::{Terminal, backend::CrosstermBackend};
 use repository_list::{Filter, Order};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     io::{self, IsTerminal},
     path::PathBuf,
     sync::{Arc, mpsc},
@@ -202,6 +202,16 @@ enum Confirmation {
         path: PathBuf,
         origin: Box<Mode>,
     },
+    RemoveRepositories {
+        paths: Vec<PathBuf>,
+        origin: Box<Mode>,
+        scroll: usize,
+    },
+    RepositoryBatch {
+        plan: Box<command::target::RepositoryBatchPlan>,
+        origin: Box<Mode>,
+        scroll: usize,
+    },
     Configure {
         command: command::ConfigArgument,
         value: String,
@@ -232,6 +242,7 @@ struct Pending {
     state: TaskState,
     effect: Effect,
     rx: mpsc::Receiver<WorkerEvent>,
+    active_repositories: BTreeSet<PathBuf>,
     handle: thread::JoinHandle<()>,
     origin: Box<Mode>,
     animation: spinner::Spinner,
@@ -240,6 +251,11 @@ struct Pending {
 }
 #[derive(Debug)]
 enum WorkerEvent {
+    RepositoryStarted(PathBuf),
+    RepositoryFinished {
+        path: PathBuf,
+        update: Option<Box<checks::Update>>,
+    },
     Done(Result<Outcome>),
 }
 #[derive(Debug)]
@@ -267,6 +283,8 @@ enum Outcome {
         draft: bar::CommandDraft,
     },
     MutationCompleted(engine::operations::mutation::Change),
+    RepositoryBatchPrepared(Box<command::target::RepositoryBatchPlan>),
+    RepositoryBatchCompleted(Box<command::target::RepositoryBatchReport>),
     TerminalOpened(PathBuf),
     Files(Files),
     History(Box<history::View>),
@@ -306,6 +324,7 @@ struct Screen {
     commit_draft_id: u64,
     repository_viewport: ratatui::widgets::TableState,
     repository_horizontal: horizontal::Viewport,
+    repository_marks: repository_list::Marks,
     scroll_input: input::scroll::ScrollInput,
     repository_area: Option<ratatui::layout::Rect>,
     body_area: Option<ratatui::layout::Rect>,
@@ -385,6 +404,7 @@ impl Screen {
             commit_draft_id: 0,
             repository_viewport,
             repository_horizontal: Default::default(),
+            repository_marks: Default::default(),
             scroll_input: input::scroll::ScrollInput::default(),
             repository_area: None,
             body_area: None,
@@ -524,6 +544,11 @@ impl Screen {
         self.snapshot = self.service.snapshot(cancel)?;
         let ai_enabled = self.config.ai.enabled;
         self.config = self.service.store.config()?;
+        if self.repository_marks.active() {
+            self.repository_marks
+                .begin()
+                .retain(|path| self.config.repositories.contains(path));
+        }
         if ai_enabled != self.config.ai.enabled {
             self.settings_focus = None;
         }

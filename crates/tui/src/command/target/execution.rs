@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 mod local;
 pub(super) mod partial;
+pub(super) mod repositories;
 mod run;
 pub(crate) struct Execution {
     action: Action,
@@ -20,6 +21,11 @@ pub(crate) struct Permit {
 enum Request {
     Task(crate::task_center::Operation),
     Selection(super::selection::Prepared),
+    RepositoryBatchMenu,
+    RepositoryBatch {
+        action: crate::repository_list::selection::BatchAction,
+        paths: Vec<PathBuf>,
+    },
     Worktree {
         repository: PathBuf,
         entry: Box<engine::local::worktrees::Entry>,
@@ -93,6 +99,19 @@ impl Resolved<'_> {
             (Value::Task(operation), _) => Request::Task(operation),
             (Value::Selection(target), Action::Select(operation)) => {
                 Request::Selection(target.prepare(operation, selection)?)
+            }
+            (Value::Repositories(_), Action::RepositoryBatchMenu) => Request::RepositoryBatchMenu,
+            (Value::Repositories(paths), action) => {
+                use crate::repository_list::selection::BatchAction;
+                Request::RepositoryBatch {
+                    action: match action {
+                        Action::FetchAll => BatchAction::Fetch,
+                        Action::Remove => BatchAction::Remove,
+                        Action::RepositoryBatch(action) => action,
+                        _ => unreachable!("resolved repository batch command"),
+                    },
+                    paths: paths.iter().cloned().collect(),
+                }
             }
             (Value::Worktree(repository, entry), _) => Request::Worktree {
                 repository: repository.to_owned(),

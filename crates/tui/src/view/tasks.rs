@@ -28,6 +28,9 @@ fn status(record: &Record) -> (Icon, &'static str, Color) {
 fn scope(record: &Record) -> String {
     match &record.spec.scope {
         TaskScope::All => i18n::tr!(TasksAll).into(),
+        TaskScope::Repositories { paths } => {
+            i18n::tf!(CommandTargetRepositories, count = paths.len())
+        }
         TaskScope::Application => i18n::tr!(TasksApplication).into(),
         TaskScope::Repository { path } => name(path),
     }

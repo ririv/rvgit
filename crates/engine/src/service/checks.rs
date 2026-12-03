@@ -3,6 +3,7 @@ use super::*;
 enum CheckInvocation {
     Manual,
     StartupFetch,
+    Selection(Vec<PathBuf>),
     #[cfg(feature = "developer-scheduler")]
     Scheduled,
 }
@@ -42,6 +43,16 @@ impl Service {
         parent: String,
     ) -> Result<Report> {
         self.run_batch(CheckInvocation::Manual, cancel, emit, Some(parent))
+    }
+    /// Fetch exactly these registered repositories without replacing the complete report.
+    pub fn check_selected(
+        &self,
+        paths: Vec<PathBuf>,
+        cancel: &Cancel,
+        emit: impl FnMut(Event),
+        retry_of: Option<String>,
+    ) -> Result<Report> {
+        self.run_batch(CheckInvocation::Selection(paths), cancel, emit, retry_of)
     }
     fn run_batch(
         &self,
@@ -90,23 +101,44 @@ impl Service {
         mut emit: impl FnMut(Event),
         retry_of: Option<String>,
     ) -> Result<Report> {
-        let config = self.store.config()?;
+        let mut config = self.store.config()?;
+        let selected = match &invocation {
+            CheckInvocation::Selection(paths) => {
+                let unique = paths.iter().collect::<std::collections::BTreeSet<_>>();
+                ensure!(
+                    !paths.is_empty() && unique.len() == paths.len(),
+                    i18n::tr!(RepositorySelectionRequired)
+                );
+                for path in paths {
+                    ensure!(
+                        config.repositories.contains(path),
+                        i18n::tf!(NotInTheRepositoryList, path.display())
+                    );
+                }
+                config.repositories.clone_from(paths);
+                Some(paths)
+            }
+            _ => None,
+        };
         let manual_steps = crate::workflow::Plan::fetch();
         let plan = match invocation {
-            CheckInvocation::Manual | CheckInvocation::StartupFetch => {
-                RunPlan::Manual(&manual_steps)
-            }
+            CheckInvocation::Manual
+            | CheckInvocation::StartupFetch
+            | CheckInvocation::Selection(_) => RunPlan::Manual(&manual_steps),
             #[cfg(feature = "developer-scheduler")]
             CheckInvocation::Scheduled => RunPlan::Workflow(&config.scheduled_actions),
         };
         let source = match invocation {
-            CheckInvocation::Manual => crate::tasks::Source::Interactive,
+            CheckInvocation::Manual | CheckInvocation::Selection(_) => {
+                crate::tasks::Source::Interactive
+            }
             CheckInvocation::StartupFetch => crate::tasks::Source::Startup,
             #[cfg(feature = "developer-scheduler")]
             CheckInvocation::Scheduled => crate::tasks::Source::Scheduled,
         };
         let title = match invocation {
             CheckInvocation::Manual => i18n::tr!(FetchAllCommand).to_owned(),
+            CheckInvocation::Selection(_) => i18n::tr!(RepositoryBatchFetch).to_owned(),
             CheckInvocation::StartupFetch => i18n::tr!(StartupFetch).to_owned(),
             #[cfg(feature = "developer-scheduler")]
             CheckInvocation::Scheduled => format!(
@@ -119,12 +151,20 @@ impl Service {
             &self.store,
             crate::tasks::Spec {
                 title,
-                scope: crate::tasks::Scope::All,
+                scope: match selected {
+                    Some(paths) => crate::tasks::Scope::Repositories {
+                        paths: paths.clone(),
+                    },
+                    None => crate::tasks::Scope::All,
+                },
                 source,
                 retry: match invocation {
                     CheckInvocation::Manual | CheckInvocation::StartupFetch => {
                         crate::tasks::Retry::FetchAll
                     }
+                    CheckInvocation::Selection(ref paths) => crate::tasks::Retry::FetchSelection {
+                        paths: paths.clone(),
+                    },
                     #[cfg(feature = "developer-scheduler")]
                     CheckInvocation::Scheduled => crate::tasks::Retry::Unavailable,
                 },
@@ -153,7 +193,9 @@ impl Service {
                 return Err(error);
             }
             cancel.check()?;
-            self.store.save_report(&report)?;
+            if selected.is_none() {
+                self.store.save_report(&report)?;
+            }
             Ok(report)
         })();
         let outcome = check_outcome(&result, cancel);
