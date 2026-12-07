@@ -8,7 +8,9 @@ mod windows;
 use crate::cancel::Cancel;
 #[cfg(target_os = "macos")]
 use crate::process;
-use anyhow::{Result, ensure};
+use anyhow::Result;
+#[cfg(not(target_os = "android"))]
+use anyhow::ensure;
 #[cfg(any(target_os = "macos", test))]
 use std::ffi::OsString;
 use std::path::Path;
@@ -24,6 +26,14 @@ fn arguments(application: &str, directory: &Path) -> Vec<OsString> {
     ]
 }
 
+pub const AVAILABLE: bool = cfg!(not(target_os = "android"));
+
+#[cfg(target_os = "android")]
+pub fn open(_path: &Path, _cancel: &Cancel) -> Result<()> {
+    anyhow::bail!(i18n::tr!(SystemActionUnavailable))
+}
+
+#[cfg(not(target_os = "android"))]
 pub fn open(path: &Path, cancel: &Cancel) -> Result<()> {
     cancel.check()?;
     ensure!(path.is_absolute(), i18n::tr!(EnterAnAbsolutePath));

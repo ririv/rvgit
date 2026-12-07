@@ -1,9 +1,9 @@
 use engine::{
     cancel::Cancel,
+    directories::UserEnvironment,
     domain::{IssueKind, PushPolicy, RepositoryResult},
     git_environment::{Edit, Launcher},
     local::{self, files::IndexAction},
-    scheduler::Manager,
     service::{ConfigEdit, Event, Service},
     state::{Config, Store},
 };
@@ -39,8 +39,8 @@ fn service(paths: Vec<PathBuf>, concurrency: usize) -> (tempfile::TempDir, Servi
             ai: Default::default(),
         })
         .unwrap();
-    let manager = Manager::for_current_user_in(home.path().to_owned()).unwrap();
-    let service = Service::new(store, manager);
+    let user = UserEnvironment::for_home(home.path().to_owned()).unwrap();
+    let service = Service::new(store, user);
     (home, service)
 }
 fn has_issue(result: &RepositoryResult, kind: IssueKind) -> bool {

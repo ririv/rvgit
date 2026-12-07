@@ -58,7 +58,7 @@ impl Git {
             .to_owned())
     }
 
-    #[cfg(not(target_os = "android"))]
+    #[cfg(not(all(target_os = "android", feature = "developer-scheduler")))]
     pub(crate) fn with_store(store: Store) -> Self {
         Self {
             store: Some(store),

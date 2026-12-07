@@ -369,7 +369,10 @@ impl Service {
         let mut timings = BTreeMap::new();
         let mut finished = BTreeMap::new();
         let mut revisions = BTreeMap::new();
+        #[cfg(not(target_os = "android"))]
         let mut notices = Vec::new();
+        #[cfg(target_os = "android")]
+        let notices = Vec::new();
         let mut error = None;
         let mut receive = |event: executor::Event<Result<Report>>| {
             let (index, report) = match event {
@@ -391,9 +394,11 @@ impl Service {
                         .into_iter()
                         .next()
                         .expect("single repository report");
+                    #[cfg(not(target_os = "android"))]
                     for pushed in result.pushes() {
                         if let Publication::Failed { target, error, .. } = pushed {
-                            let notice = notify::failure(result.path(), target, error, cancel);
+                            let notice =
+                                crate::notify::failure(result.path(), target, error, cancel);
                             if matches!(notice, Notice::Failed { .. }) {
                                 emit(Event::NotificationProblem(notice.clone()));
                             }

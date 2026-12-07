@@ -99,8 +99,8 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 #[cfg(feature = "developer-scheduler")]
 use engine::scheduler::{Registration, Schedule};
 use engine::{
+    directories::UserEnvironment,
     domain::*,
-    scheduler::Manager,
     service::{Activity, CachedReport},
     state::Store,
 };
@@ -228,8 +228,8 @@ fn fixture(paths: Vec<PathBuf>) -> (tempfile::TempDir, Screen) {
             ai: Default::default(),
         })
         .unwrap();
-    let manager = Manager::for_current_user_in(temp.path().to_owned()).unwrap();
-    let service = Service::new(store, manager);
+    let user = UserEnvironment::for_home(temp.path().to_owned()).unwrap();
+    let service = Service::new(store, user);
     (temp, screen(service))
 }
 fn key(s: &mut Screen, code: KeyCode) -> bool {

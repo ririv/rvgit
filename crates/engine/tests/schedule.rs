@@ -4,7 +4,8 @@
 use engine::scheduler::{BINARY_MARKER, task_marker};
 use engine::{
     cancel::Cancel,
-    scheduler::{Control, Manager},
+    directories::UserEnvironment,
+    scheduler::Control,
     service::Service,
     state::{Config, Store},
 };
@@ -16,7 +17,7 @@ fn fixture() -> (tempfile::TempDir, Service) {
     fs::create_dir(&home).unwrap();
     let service = Service::new(
         Store::custom(home),
-        Manager::for_current_user_in(temp.path().join("user")).unwrap(),
+        UserEnvironment::for_home(temp.path().join("user")).unwrap(),
     );
     service.store.save_config(&Config::default()).unwrap();
     (temp, service)

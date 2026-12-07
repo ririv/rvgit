@@ -142,9 +142,13 @@ pub fn prepare(
                 Preference::Command(command) => command.clone(),
                 _ => unreachable!(),
             };
+            #[cfg(all(unix, not(target_os = "android")))]
+            let shell = "/bin/sh";
+            #[cfg(target_os = "android")]
+            let shell = "/system/bin/sh";
             #[cfg(unix)]
             let (program, arguments) = (
-                PathBuf::from("/bin/sh"),
+                PathBuf::from(shell),
                 vec![
                     "-c".into(),
                     format!("{} \"$@\"", command.text()).into(),

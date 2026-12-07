@@ -1,10 +1,10 @@
 use engine::{
     cancel::Cancel,
+    directories::UserEnvironment,
     operations::{
         mutation::{Plan, Request},
         replay::{Control, State, state::Queue},
     },
-    scheduler::Manager,
     service::Service,
     state::Store,
 };
@@ -15,8 +15,8 @@ fn service(f: &Fixture) -> (tempfile::TempDir, Service) {
     let home = tempfile::tempdir().unwrap();
     let store = Store::custom(home.path().into());
     store.initialize().unwrap();
-    let manager = Manager::for_current_user_in(home.path().into()).unwrap();
-    let service = Service::new(store, manager);
+    let user = UserEnvironment::for_home(home.path().into()).unwrap();
+    let service = Service::new(store, user);
     service.add(std::slice::from_ref(&f.repo)).unwrap();
     (home, service)
 }
@@ -121,7 +121,7 @@ fn second_commit_conflict_retains_remaining_sequence_across_restart() {
     assert!(!f.repo.join("last.txt").exists());
     write(f.repo.join("conflict.txt"), "resolved\n");
     git(&f.repo, &["add", "conflict.txt"]);
-    let restarted = Service::new(s.store.clone(), s.scheduler.clone());
+    let restarted = Service::new(s.store.clone(), s.user().clone());
     let State::Active(ready) = restarted
         .replay_state(&f.repo, &Cancel::default())
         .unwrap()

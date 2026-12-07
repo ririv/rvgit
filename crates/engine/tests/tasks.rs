@@ -175,7 +175,7 @@ fn concurrent_finishes_and_acknowledgements_preserve_all_records() {
 }
 #[test]
 fn checks_share_the_journal_and_dirty_repositories_are_successful_tasks() {
-    use engine::{scheduler::Manager, service::Service, state::Config};
+    use engine::{directories::UserEnvironment, service::Service, state::Config};
     use test_support::{Fixture, write};
     let (_home, store) = fixture();
     let repository = Fixture::create();
@@ -188,7 +188,7 @@ fn checks_share_the_journal_and_dirty_repositories_are_successful_tasks() {
         .unwrap();
     let service = Service::new(
         store.clone(),
-        Manager::for_current_user_in(store.config_dir()).unwrap(),
+        UserEnvironment::for_home(store.config_dir()).unwrap(),
     );
     service
         .check_repository(&repository.repo, &Cancel::default(), |_| {})

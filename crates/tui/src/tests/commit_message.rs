@@ -25,7 +25,7 @@ fn setup() -> (support::Fixture, tempfile::TempDir, Screen) {
     s.commit_generator.response = Some(response);
     (f, home, s)
 }
-fn wait_generation(s: &mut Screen) {
+pub(super) fn wait_generation(s: &mut Screen) {
     let start = Instant::now();
     while s.commit_generator.running() || !s.repository_tasks.is_empty() {
         assert!(start.elapsed() < WORKER_TIMEOUT);

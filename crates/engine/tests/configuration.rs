@@ -15,7 +15,7 @@ fn fixture() -> (tempfile::TempDir, Store) {
 fn agent_preferences_preserve_comments_and_independent_models_without_paths() {
     use engine::{
         ai::Agent,
-        scheduler::Manager,
+        directories::UserEnvironment,
         service::{ConfigEdit, Service},
     };
     let (_temp, store) = fixture();
@@ -27,8 +27,8 @@ fn agent_preferences_preserve_comments_and_independent_models_without_paths() {
     assert_eq!(config.ai.agent, Agent::Codex);
     store.save_config(&config).unwrap();
     assert_eq!(fs::read_to_string(store.config_path()).unwrap(), legacy);
-    let manager = Manager::for_current_user_in(store.config_dir()).unwrap();
-    let service = Service::new(store.clone(), manager);
+    let user = UserEnvironment::for_home(store.config_dir()).unwrap();
+    let service = Service::new(store.clone(), user);
     service
         .configure(ConfigEdit::AiModel {
             agent: Agent::Codex,
@@ -72,7 +72,7 @@ fn agent_preferences_preserve_comments_and_independent_models_without_paths() {
 #[test]
 fn legacy_ai_table_keeps_preferences_and_comments_when_saved_under_its_new_name() {
     use engine::{
-        scheduler::Manager,
+        directories::UserEnvironment,
         service::{ConfigEdit, Service},
     };
     let (_temp, store) = fixture();
@@ -102,8 +102,8 @@ fn legacy_ai_table_keeps_preferences_and_comments_when_saved_under_its_new_name(
         )
     );
     assert_eq!(fs::read_to_string(store.config_path()).unwrap(), legacy);
-    let manager = Manager::for_current_user_in(store.config_dir()).unwrap();
-    let service = Service::new(store.clone(), manager);
+    let user = UserEnvironment::for_home(store.config_dir()).unwrap();
+    let service = Service::new(store.clone(), user);
     service.configure(ConfigEdit::AiEnabled(false)).unwrap();
     let saved = store.config().unwrap();
     assert!(!saved.ai.enabled);
@@ -414,7 +414,7 @@ fn mouse_preferences_default_independently_and_preserve_table_comments() {
 #[test]
 fn interaction_mode_defaults_without_rewriting_legacy_and_preserves_pointer_preferences() {
     use engine::{
-        scheduler::Manager,
+        directories::UserEnvironment,
         service::{ConfigEdit, Service},
         state::InteractionMode,
     };
@@ -428,8 +428,8 @@ fn interaction_mode_defaults_without_rewriting_legacy_and_preserves_pointer_pref
     assert_eq!(config.interaction_mode, InteractionMode::Application);
     store.save_config(&config).unwrap();
     assert_eq!(fs::read_to_string(store.config_path()).unwrap(), text);
-    let manager = Manager::for_current_user_in(store.config_dir()).unwrap();
-    let service = Service::new(store.clone(), manager);
+    let user = UserEnvironment::for_home(store.config_dir()).unwrap();
+    let service = Service::new(store.clone(), user);
     for mode in [InteractionMode::TextSelection, InteractionMode::Application] {
         service.configure(ConfigEdit::Interaction(mode)).unwrap();
         let saved = store.config().unwrap();
@@ -493,7 +493,7 @@ fn conflicting_legacy_instructions_and_full_prompt_leave_configuration_untouched
 #[test]
 fn text_wrap_defaults_off_and_updates_only_its_preference_with_comments_retained() {
     use engine::{
-        scheduler::Manager,
+        directories::UserEnvironment,
         service::{ConfigEdit, Service},
     };
     let (_temp, store) = fixture();
@@ -504,8 +504,8 @@ fn text_wrap_defaults_off_and_updates_only_its_preference_with_comments_retained
     fs::write(store.config_path(), &text).unwrap();
     let original = store.config().unwrap();
     assert!(!original.text_wrap);
-    let manager = Manager::for_current_user_in(store.config_dir()).unwrap();
-    let service = Service::new(store.clone(), manager);
+    let user = UserEnvironment::for_home(store.config_dir()).unwrap();
+    let service = Service::new(store.clone(), user);
     service.configure(ConfigEdit::TextWrap(true)).unwrap();
     let mut saved = store.config().unwrap();
     assert!(saved.text_wrap);
@@ -523,7 +523,7 @@ fn text_wrap_defaults_off_and_updates_only_its_preference_with_comments_retained
 #[test]
 fn file_icons_default_on_and_only_explicit_changes_extend_older_configuration() {
     use engine::{
-        scheduler::Manager,
+        directories::UserEnvironment,
         service::{ConfigEdit, Service},
     };
     let (_temp, store) = fixture();
@@ -533,8 +533,8 @@ fn file_icons_default_on_and_only_explicit_changes_extend_older_configuration() 
         .replace("file_icons = true\n", "");
     fs::write(store.config_path(), &original).unwrap();
     assert!(store.config().unwrap().file_icons);
-    let manager = Manager::for_current_user_in(store.config_dir()).unwrap();
-    let service = Service::new(store.clone(), manager);
+    let user = UserEnvironment::for_home(store.config_dir()).unwrap();
+    let service = Service::new(store.clone(), user);
     service.configure(ConfigEdit::Concurrency(7)).unwrap();
     assert!(
         !fs::read_to_string(store.config_path())
@@ -583,7 +583,7 @@ fn retiring_exclusions_preserves_registered_paths_comments_and_other_preferences
 #[test]
 fn experimental_features_default_on_preserve_legacy_files_and_persist_explicit_changes() {
     use engine::{
-        scheduler::Manager,
+        directories::UserEnvironment,
         service::{ConfigEdit, Service},
     };
     let (_home, store) = fixture();
@@ -597,7 +597,7 @@ fn experimental_features_default_on_preserve_legacy_files_and_persist_explicit_c
     assert_eq!(fs::read_to_string(store.config_path()).unwrap(), legacy);
     let service = Service::new(
         store.clone(),
-        Manager::for_current_user_in(store.config_dir()).unwrap(),
+        UserEnvironment::for_home(store.config_dir()).unwrap(),
     );
     service
         .configure(ConfigEdit::ExperimentalFeatures(false))

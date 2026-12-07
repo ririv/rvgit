@@ -1,5 +1,5 @@
 #[cfg(all(feature = "developer-scheduler", unix))]
-use engine::{cancel::Cancel, scheduler::Manager};
+use engine::{cancel::Cancel, directories::UserEnvironment, scheduler::Manager};
 use engine::{
     domain::PushPolicy,
     state::{Config, Store},
@@ -190,7 +190,7 @@ fn plist_escapes_paths_preserves_schedule_and_disables_run_at_load() {
 fn installation_refuses_unowned_binary_before_mutation() {
     let _language = i18n::using(i18n::Language::Chinese);
     let temp = tempfile::tempdir().unwrap();
-    let manager = Manager::for_current_user_in(temp.path().to_owned()).unwrap();
+    let manager = Manager::new(UserEnvironment::for_home(temp.path().to_owned()).unwrap());
     fs::create_dir_all(manager.binary().parent().unwrap()).unwrap();
     fs::write(manager.binary(), b"unowned binary").unwrap();
     assert!(

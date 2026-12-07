@@ -2,7 +2,7 @@
 mod frame;
 
 use anyhow::{Context, Result, bail, ensure};
-use engine::{cancel::Cancel, scheduler::Manager, service::Service, state::Store};
+use engine::{cancel::Cancel, directories::UserEnvironment, service::Service, state::Store};
 use ratatui::layout::Size;
 use std::{env, path::PathBuf};
 use tui::panel::View;
@@ -46,9 +46,9 @@ fn run() -> Result<()> {
         "history" => View::History { commit: position },
         _ => bail!("未知面板视图：{view}"),
     };
-    let manager = Manager::new()?;
-    let store = home.map_or_else(|| manager.default_store(), Store::custom);
-    let service = Service::new(store, manager);
+    let user = UserEnvironment::from_environment()?;
+    let store = home.map_or_else(|| user.store(), Store::custom);
+    let service = Service::new(store, user);
     let snapshot = tui::panel::render(service, &Cancel::default(), view, Size::new(width, height))?;
     serde_json::to_writer(std::io::stdout().lock(), &frame::Frame::from(snapshot))?;
     Ok(())

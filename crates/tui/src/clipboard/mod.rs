@@ -1,6 +1,12 @@
 //! Clipboard requests carry immutable selections captured by the command draft.
 mod selection;
+#[cfg(target_os = "android")]
+#[path = "unsupported.rs"]
 mod worker;
+#[cfg(not(target_os = "android"))]
+mod worker;
+
+pub(crate) const AVAILABLE: bool = cfg!(not(target_os = "android"));
 use crate::Screen;
 pub(crate) use selection::{Amount, CommitSelection, Selection};
 pub(crate) use worker::Writer;

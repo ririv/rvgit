@@ -263,10 +263,9 @@ impl crate::Screen {
         };
         draft.path = Some(path);
         let request = match argument {
-            ArgumentAction::WorktreeAdd => Mutation::Worktree(input::worktree_add(
-                value,
-                self.service.scheduler.user_home(),
-            )?),
+            ArgumentAction::WorktreeAdd => {
+                Mutation::Worktree(input::worktree_add(value, self.service.user().home())?)
+            }
             ArgumentAction::SubmoduleAdd => Mutation::AddSubmodule(input::submodule_add(value)?),
             ArgumentAction::SubmoduleCheckout(mode) => {
                 Mutation::CheckoutSubmodules(input::submodule_checkout(mode, value)?)

@@ -1,11 +1,11 @@
 use engine::{
     cancel::Cancel,
     check,
+    directories::UserEnvironment,
     domain::{
         IssueKind, PushPolicy, RepositoryResult,
         synchronization::{Checkout, RemoteBranch, RemoteComparison, Synchronization},
     },
-    scheduler::Manager,
     service::Service,
     state::{Config, Store},
     transport::Git,
@@ -216,8 +216,8 @@ fn failed_writes_persist_the_execution_error_and_a_successful_check_clears_it() 
             ..Config::default()
         })
         .unwrap();
-    let manager = Manager::for_current_user_in(home.path().into()).unwrap();
-    let service = Service::new(store, manager);
+    let user = UserEnvironment::for_home(home.path().into()).unwrap();
+    let service = Service::new(store, user);
     write(f.repo.join("tracked"), "second\n");
     git(&f.repo, &["add", "tracked"]);
     let plan = service.prepare_commit(&f.repo, &Cancel::default()).unwrap();

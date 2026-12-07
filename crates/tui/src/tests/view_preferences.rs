@@ -7,7 +7,7 @@ fn command_and_picker_choices_survive_restart_without_restoring_transient_select
     support::write(f.repo.join("中文 空格.rs"), "fn changed() {}\n");
     let (_home, mut s) = fixture(vec![f.repo.clone()]);
     let store = s.service.store.clone();
-    let scheduler = s.service.scheduler.clone();
+    let user = s.service.user().clone();
     command(&mut s, "repo diff");
     wait(&mut s);
     command(&mut s, "repo diff view flat");
@@ -25,7 +25,7 @@ fn command_and_picker_choices_survive_restart_without_restoring_transient_select
     s.paste("临时搜索");
     assert!(!matches!(s.mode, Mode::Busy(_)));
     s.shutdown();
-    let mut reopened = Screen::new(Service::new(store, scheduler), &Cancel::default()).unwrap();
+    let mut reopened = Screen::new(Service::new(store, user), &Cancel::default()).unwrap();
     assert_eq!(reopened.file_layout, crate::files::Layout::Flat);
     assert_eq!(reopened.diff_preference, crate::diff::Preference::Split);
     assert_eq!(reopened.diff_header, HeaderVisibility::Expanded);

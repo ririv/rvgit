@@ -63,8 +63,8 @@ impl Loader {
 fn read(request: Request, service: &Service, cancel: &Cancel) -> anyhow::Result<Output> {
     match request {
         Request::Editors { path } => {
-            let root = path.as_deref().unwrap_or(service.scheduler.user_home());
-            let environment = engine::editor::Environment::capture(service.scheduler.user_home());
+            let root = path.as_deref().unwrap_or(service.user().home());
+            let environment = engine::editor::Environment::capture(service.user().home());
             let current = service.store.config()?.editor;
             let mut entries = engine::editor::detect(&service.git, root, &environment, cancel)?
                 .into_iter()

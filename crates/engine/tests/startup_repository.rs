@@ -1,7 +1,7 @@
 use engine::{
     cancel::Cancel,
+    directories::UserEnvironment,
     local::{self, files::IndexAction},
-    scheduler::Manager,
     service::Service,
     state::Store,
 };
@@ -74,8 +74,8 @@ fn session_repository_access_keeps_registration_and_batch_scope_unchanged() {
     let unrelated = Fixture::create();
     let home = tempfile::tempdir().unwrap();
     let store = Store::custom(home.path().into());
-    let manager = Manager::for_current_user_in(home.path().into()).unwrap();
-    let plain = Service::new(store, manager);
+    let user = UserEnvironment::for_home(home.path().into()).unwrap();
+    let plain = Service::new(store, user);
     plain.store.initialize().unwrap();
     plain.add(std::slice::from_ref(&registered.repo)).unwrap();
     let config = fs::read(plain.store.config_path()).unwrap();
@@ -109,9 +109,9 @@ fn explicitly_staging_in_a_session_repository_uses_existing_locks_and_operation_
     let store = Store::custom(home.path().into());
     store.initialize().unwrap();
     let config = fs::read(store.config_path()).unwrap();
-    let manager = Manager::for_current_user_in(home.path().into()).unwrap();
+    let user = UserEnvironment::for_home(home.path().into()).unwrap();
     let cancel = Cancel::default();
-    let service = Service::new(store, manager)
+    let service = Service::new(store, user)
         .with_session_repository(f.repo.clone(), &cancel)
         .unwrap();
     let files = service.files(&f.repo, &cancel).unwrap();

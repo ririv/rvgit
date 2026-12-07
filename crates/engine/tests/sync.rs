@@ -2,12 +2,12 @@
 use engine::operations::mutation::Change;
 use engine::{
     cancel::Cancel,
+    directories::UserEnvironment,
     domain::{IssueKind, Publication, RepositoryResult},
     operations::{
         mutation::{Plan, Request},
         sync::{self, Unavailable},
     },
-    scheduler::Manager,
     service::Service,
     state::{Completion, Config, Operation, Store},
 };
@@ -25,8 +25,8 @@ fn service(paths: Vec<PathBuf>) -> (tempfile::TempDir, Service) {
             ..Config::default()
         })
         .unwrap();
-    let manager = Manager::for_current_user_in(home.path().into()).unwrap();
-    (home, Service::new(store, manager))
+    let user = UserEnvironment::for_home(home.path().into()).unwrap();
+    (home, Service::new(store, user))
 }
 fn prepare(service: &Service, fixture: &Fixture) -> Plan {
     service

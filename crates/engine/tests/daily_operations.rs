@@ -1,12 +1,12 @@
 use engine::{
     cancel::Cancel,
+    directories::UserEnvironment,
     domain::PushPolicy,
     local::{
         branches::edit,
         stash::{self, SaveMode},
     },
     operations::mutation::{Change, Request},
-    scheduler::Manager,
     service::Service,
     state::{Config, Store},
 };
@@ -38,8 +38,8 @@ fn service(paths: Vec<PathBuf>) -> (tempfile::TempDir, Service) {
             ai: Default::default(),
         })
         .unwrap();
-    let manager = Manager::for_current_user_in(home.path().into()).unwrap();
-    (home, Service::new(store, manager))
+    let user = UserEnvironment::for_home(home.path().into()).unwrap();
+    (home, Service::new(store, user))
 }
 fn branch(action: edit::Action, name: &str) -> Request {
     Request::Branch {

@@ -212,13 +212,18 @@ fn blocking_work_does_not_advertise_inactive_breadcrumb_links() {
 fn leaving_generation_cancels_it_and_late_output_cannot_reopen_the_form() {
     fn response(
         cancel: &Cancel,
-        _: &mut dyn FnMut(engine::commit_message::Update),
+        emit: &mut dyn FnMut(engine::commit_message::Update),
     ) -> anyhow::Result<String> {
-        let start = Instant::now();
-        while start.elapsed() < Duration::from_secs(3) {
-            cancel.check()?;
+        emit(engine::commit_message::Update::Append("generating".into()));
+        let started = Instant::now();
+        while !cancel.is_cancelled() {
+            anyhow::ensure!(
+                started.elapsed() < WORKER_TIMEOUT,
+                "generation was not cancelled"
+            );
             thread::sleep(Duration::from_millis(3));
         }
+        // 模拟生成器收到取消后仍返回成功，验证离开页面后会丢弃这个结果。
         Ok("late message".into())
     }
     let f = support::Fixture::create();
@@ -230,15 +235,36 @@ fn leaving_generation_cancels_it_and_late_output_cannot_reopen_the_form() {
     command(&mut s, "repo commit");
     wait(&mut s);
     s.generate_commit_message();
-    assert!(s.commit_generator.running());
-    click_crumb(&mut s, Destination::Home);
-    let start = Instant::now();
-    while s.commit_generator.running() {
-        assert!(start.elapsed() < Duration::from_secs(1));
+    let started = Instant::now();
+    while !matches!(&s.mode, Mode::CommitMessage { editor, .. } if editor.text() == "generating") {
+        assert!(
+            started.elapsed() < WORKER_TIMEOUT,
+            "generator did not start"
+        );
         s.poll_commit_message();
         thread::sleep(Duration::from_millis(3));
     }
+
+    click_crumb(&mut s, Destination::Home);
+    // 读取取消状态后再轮询，以免轮询因页面已切换而补发取消请求。
+    assert!(
+        s.commit_generator
+            .label()
+            .is_some_and(|label| label.ends_with(i18n::tr!(Cancelling)))
+    );
     assert_eq!(s.page, Page::Repositories);
     assert!(matches!(s.mode, Mode::Browsing));
+
+    super::commit_message::wait_generation(&mut s);
+    assert_eq!(s.page, Page::Repositories);
+    assert!(matches!(s.mode, Mode::Browsing));
+    assert!(
+        s.service
+            .store
+            .tasks(10)
+            .unwrap()
+            .iter()
+            .any(|record| { matches!(record.state, engine::tasks::State::Finished { .. }) })
+    );
     s.shutdown();
 }

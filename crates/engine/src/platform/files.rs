@@ -4,10 +4,42 @@ use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 #[cfg(windows)]
 use std::os::windows::fs::{FileTypeExt, MetadataExt, OpenOptionsExt};
 use std::{
-    fs::{self, File, Metadata, OpenOptions},
+    fs::{self, File, Metadata, OpenOptions, TryLockError},
     io::{self, ErrorKind},
     path::Path,
 };
+
+pub(crate) fn try_lock(file: &File) -> Result<(), TryLockError> {
+    #[cfg(not(target_os = "android"))]
+    return file.try_lock();
+    #[cfg(target_os = "android")]
+    flock(file, libc::LOCK_EX | libc::LOCK_NB).map_err(|error| match error.kind() {
+        ErrorKind::WouldBlock => TryLockError::WouldBlock,
+        _ => TryLockError::Error(error),
+    })
+}
+
+pub(crate) fn unlock(file: &File) -> io::Result<()> {
+    #[cfg(not(target_os = "android"))]
+    return file.unlock();
+    #[cfg(target_os = "android")]
+    flock(file, libc::LOCK_UN)
+}
+
+#[cfg(target_os = "android")]
+fn flock(file: &File, operation: libc::c_int) -> io::Result<()> {
+    use std::os::fd::AsRawFd;
+    loop {
+        // file 持有描述符，调用期间描述符不会被关闭。
+        if unsafe { libc::flock(file.as_raw_fd(), operation) } == 0 {
+            return Ok(());
+        }
+        let error = io::Error::last_os_error();
+        if error.kind() != ErrorKind::Interrupted {
+            return Err(error);
+        }
+    }
+}
 
 pub(crate) fn regular_file(path: &Path) -> io::Result<File> {
     let mut options = OpenOptions::new();

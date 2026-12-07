@@ -1,4 +1,20 @@
 //! Complete bilingual catalog; each message has both languages.
+#[cfg(not(target_os = "android"))]
+macro_rules! install_cli_help {
+    (en) => {
+        "  install                          Install command\n"
+    };
+    (zh) => {
+        "  install                           安装命令\n"
+    };
+}
+#[cfg(target_os = "android")]
+macro_rules! install_cli_help {
+    ($language:ident) => {
+        ""
+    };
+}
+
 use crate::{Language, language};
 
 #[cfg(feature = "developer-scheduler")]
@@ -1172,6 +1188,7 @@ pub enum Message {
     UpstreamNotConfigured,
     PushReportDetails,
     SystemNotification,
+    SystemActionUnavailable,
     StagedUnstagedUntrackedFilesOrSubmoduleChanges,
     HeadIsDetached,
     NoLocalBranchCommitsToCheck,
@@ -4627,7 +4644,8 @@ impl Message {
                     identity::command!(),
                     " [--home PATH] [COMMAND]\nWithout a command, opens the current Git repository, or the repository list outside Git. Use ",
                     identity::command!(),
-                    " status for status queries. Relative --home paths use the current working directory.\n\n  tui                              Open the current repository, or the repository list\n  repos                            Always open the repository list\n  status [--json]                   Show configuration and last result\n  report [--json] [FILTER]          Read the complete report\n    --problems                     Only attention or failed repositories\n    --no-upstream                  Branches without remote upstream\n    --pushes                       Automatic push results\n  init                             Create configuration\n  paths                            Show configuration, database and log paths\n  config                           Show configuration JSON\n  list                             List repositories\n  add PATH...                      Add repository roots\n  remove PATH                      Unregister a repository\n  scan PATH                        Scan repositories using Git ignore rules\n  import-tree PATH                 Scan and import repositories\n  concurrency 4                    Set concurrency limit (1–32)\n  startup-fetch true|false          Fetch remotes on startup (default false)\n  fetch [PATH]                     Fetch all, or one registered repository\n  migrate config|--from PATH        Convert legacy configuration or copy a compatible custom home\n  install                          Install command\n",
+                    " status for status queries. Relative --home paths use the current working directory.\n\n  tui                              Open the current repository, or the repository list\n  repos                            Always open the repository list\n  status [--json]                   Show configuration and last result\n  report [--json] [FILTER]          Read the complete report\n    --problems                     Only attention or failed repositories\n    --no-upstream                  Branches without remote upstream\n    --pushes                       Automatic push results\n  init                             Create configuration\n  paths                            Show configuration, database and log paths\n  config                           Show configuration JSON\n  list                             List repositories\n  add PATH...                      Add repository roots\n  remove PATH                      Unregister a repository\n  scan PATH                        Scan repositories using Git ignore rules\n  import-tree PATH                 Scan and import repositories\n  concurrency 4                    Set concurrency limit (1–32)\n  startup-fetch true|false          Fetch remotes on startup (default false)\n  fetch [PATH]                     Fetch all, or one registered repository\n  migrate config|--from PATH        Convert legacy configuration or copy a compatible custom home\n",
+                    install_cli_help!(en),
                     scheduler_cli_help!(en),
                     "\nLanguage: follows system preferences; unsupported languages use English.\nSet APP_LANG=en or APP_LANG=zh to select a language explicitly.\n"
                 )
@@ -4639,7 +4657,8 @@ impl Message {
                     identity::command!(),
                     " [--home 路径] [命令]\n不传命令时打开当前 Git 仓库；非仓库目录进入仓库列表。状态查询使用 ",
                     identity::command!(),
-                    " status。--home 的相对路径按启动时的当前目录解析。\n\n  tui                              打开当前仓库，非仓库目录进入仓库列表\n  repos                            直接打开仓库列表首页\n  status [--json]                   查看配置和上次结果\n  report [--json] [筛选]             读取完整报告\n    --problems                      只看需关注或检查失败\n    --no-upstream                   单独查看无远程上游的分支\n    --pushes                        只看自动推送结果\n  init                              初始化配置\n  paths                             查看配置、数据库和日志位置\n  config                            查看配置 JSON\n  list                              查看仓库列表\n  add 路径...                       添加仓库根目录\n  remove 路径                       移除仓库注册项\n  scan 路径                         按 Git 忽略规则扫描仓库\n  import-tree 路径                  扫描并导入列表\n  concurrency 4                     设置并发上限（1 至 32）\n  startup-fetch true|false           启动时获取远程（默认 false）\n  fetch [路径]                      获取全部或单个仓库的远程信息\n  migrate config|--from 路径          转换旧配置，或复制兼容的自定义数据目录\n  install                           安装命令\n",
+                    " status。--home 的相对路径按启动时的当前目录解析。\n\n  tui                              打开当前仓库，非仓库目录进入仓库列表\n  repos                            直接打开仓库列表首页\n  status [--json]                   查看配置和上次结果\n  report [--json] [筛选]             读取完整报告\n    --problems                      只看需关注或检查失败\n    --no-upstream                   单独查看无远程上游的分支\n    --pushes                        只看自动推送结果\n  init                              初始化配置\n  paths                             查看配置、数据库和日志位置\n  config                            查看配置 JSON\n  list                              查看仓库列表\n  add 路径...                       添加仓库根目录\n  remove 路径                       移除仓库注册项\n  scan 路径                         按 Git 忽略规则扫描仓库\n  import-tree 路径                  扫描并导入列表\n  concurrency 4                     设置并发上限（1 至 32）\n  startup-fetch true|false           启动时获取远程（默认 false）\n  fetch [路径]                      获取全部或单个仓库的远程信息\n  migrate config|--from 路径          转换旧配置，或复制兼容的自定义数据目录\n",
+                    install_cli_help!(zh),
                     scheduler_cli_help!(zh),
                 )
             }
@@ -4975,6 +4994,10 @@ impl Message {
             (Self::PushReportDetails, Language::Chinese) => {
                 concat!("{}\n详情：", identity::command!(), " report --pushes")
             }
+            (Self::SystemActionUnavailable, Language::English) => {
+                "This system action is unavailable in the Android shell"
+            }
+            (Self::SystemActionUnavailable, Language::Chinese) => "Android shell 不支持此系统操作",
             (Self::SystemNotification, Language::English) => "System notification",
             (Self::SystemNotification, Language::Chinese) => "系统通知",
             (Self::StagedUnstagedUntrackedFilesOrSubmoduleChanges, Language::English) => {

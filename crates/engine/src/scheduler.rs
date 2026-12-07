@@ -20,12 +20,10 @@ mod timing_tests;
 mod windows;
 #[cfg(all(unix, feature = "developer-scheduler", not(target_os = "android")))]
 use crate::process;
+#[cfg(all(feature = "developer-scheduler", not(target_os = "android")))]
+use crate::state::Store;
 #[cfg(not(target_os = "android"))]
-use crate::{
-    cancel::Cancel,
-    directories::UserDirectories,
-    state::{self, Store},
-};
+use crate::{cancel::Cancel, directories::UserEnvironment, state};
 #[cfg(any(not(target_os = "android"), feature = "developer-scheduler"))]
 use anyhow::Result;
 #[cfg(not(target_os = "android"))]
@@ -50,10 +48,9 @@ pub enum Control {
 #[cfg(not(target_os = "android"))]
 #[derive(Debug, Clone)]
 pub struct Manager {
-    user_home: PathBuf,
+    user: UserEnvironment,
     #[cfg(all(feature = "developer-scheduler", target_os = "macos"))]
     uid: u32,
-    directories: UserDirectories,
 }
 #[cfg(feature = "developer-scheduler")]
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -156,49 +153,20 @@ pub fn task_marker(store: &Store, binary: &Path) -> String {
 }
 #[cfg(not(target_os = "android"))]
 impl Manager {
-    pub fn new() -> Result<Self> {
-        let user_home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
-            .context(i18n::tr!(CannotReadUserHomeDirectory))?;
-        let user_home = PathBuf::from(user_home);
-        ensure!(
-            user_home.is_absolute(),
-            i18n::tr!(UserHomeDirectoryIsNotAnAbsolute)
-        );
-        let mut manager = Self::for_current_user_in(user_home)?;
-        manager.directories = UserDirectories::from_environment(&manager.user_home)?;
-        Ok(manager)
-    }
-
-    /// Use the current user with an explicit home and default platform directories.
-    pub fn for_current_user_in(user_home: PathBuf) -> Result<Self> {
-        #[cfg(all(feature = "developer-scheduler", target_os = "macos"))]
-        let uid = unsafe { libc::getuid() };
-        #[cfg(not(all(feature = "developer-scheduler", target_os = "macos")))]
-        let uid = 0;
-        Self::for_user(user_home, uid)
-    }
-    /// Construct an isolated installation using default directories for a user.
-    pub fn for_user(user_home: PathBuf, _uid: u32) -> Result<Self> {
-        ensure!(
-            user_home.is_absolute(),
-            i18n::tr!(UserHomeDirectoryIsNotAnAbsolute)
-        );
-        Ok(Self {
-            directories: UserDirectories::defaults(&user_home),
-            user_home,
+    pub fn new(user: UserEnvironment) -> Self {
+        Self {
+            user,
             #[cfg(all(feature = "developer-scheduler", target_os = "macos"))]
-            uid: _uid,
-        })
-    }
-    pub fn user_home(&self) -> &Path {
-        &self.user_home
+            uid: unsafe { libc::getuid() },
+        }
     }
     pub fn binary(&self) -> PathBuf {
         #[cfg(unix)]
-        return self.user_home.join(".local/bin").join(identity::COMMAND);
+        return self.user.home().join(".local/bin").join(identity::COMMAND);
         #[cfg(windows)]
         return self
-            .directories
+            .user
+            .directories()
             .state_base
             .join(identity::DATA_DIRECTORY)
             .join("bin")
@@ -214,9 +182,6 @@ impl Manager {
         {
             self.timer()
         }
-    }
-    pub fn default_store(&self) -> Store {
-        self.directories.store()
     }
     fn verify_install_binary(&self) -> Result<()> {
         // 发布优化会把常量比较拆成若干字节段；保留完整字节串，供安装器读取二进制自识别。

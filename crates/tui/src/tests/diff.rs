@@ -217,7 +217,7 @@ fn staged_comparison_labels_head_and_index_and_layout_selection_survives_restart
     assert_eq!(
         screen(Service::new(
             s.service.store.clone(),
-            s.service.scheduler.clone()
+            s.service.user().clone()
         ))
         .diff_preference,
         crate::diff::Preference::Split

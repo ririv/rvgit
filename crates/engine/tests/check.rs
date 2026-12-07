@@ -1,8 +1,8 @@
 use engine::{
     cancel::Cancel,
     check,
+    directories::UserEnvironment,
     domain::{IssueKind, Publication, PushPolicy, RepositoryResult},
-    scheduler::Manager,
     service::{Service, group},
     state::{Config, Store},
     transport::Git,
@@ -155,7 +155,7 @@ fn report_order_failure_isolation_and_cancellation_preserve_history() {
             ai: Default::default(),
         })
         .unwrap();
-    let service = Service::new(store.clone(), Manager::new().unwrap());
+    let service = Service::new(store.clone(), UserEnvironment::from_environment().unwrap());
     let report = service.run(&Cancel::default(), |_| {}).unwrap();
     assert_eq!(
         report
@@ -268,7 +268,7 @@ fn independent_repositories_overlap_real_fetches() {
             ai: Default::default(),
         })
         .unwrap();
-    let service = Service::new(store.clone(), Manager::new().unwrap());
+    let service = Service::new(store.clone(), UserEnvironment::from_environment().unwrap());
     let report = service.run(&Cancel::default(), |_| {}).unwrap();
     assert!(
         report
@@ -308,7 +308,7 @@ fn manual_checks_never_push_and_scheduled_checks_apply_configured_policy() {
             ai: Default::default(),
         })
         .unwrap();
-    let service = Service::new(store.clone(), Manager::new().unwrap());
+    let service = Service::new(store.clone(), UserEnvironment::from_environment().unwrap());
     service.run(&Cancel::default(), |_| {}).unwrap();
     let baseline = serde_json::to_vec(&store.report().unwrap()).unwrap();
     first.commit("first-ahead", "first");
@@ -410,7 +410,7 @@ fn file_reads_remain_available_while_repository_writes_wait_for_the_same_git_sto
             ai: Default::default(),
         })
         .unwrap();
-    let service = Service::new(store.clone(), Manager::new().unwrap());
+    let service = Service::new(store.clone(), UserEnvironment::from_environment().unwrap());
     let common = engine::local::common_dir(&engine::local::open(&f.repo).unwrap()).unwrap();
     let _lock = store.repository_lock(&common, &Cancel::default()).unwrap();
     let files = service.files(&f.repo, &Cancel::default()).unwrap();
@@ -470,7 +470,7 @@ fn corrupt_single_repository_cache_is_rejected_before_checking() {
         let _lock = store.lock().unwrap();
         write(store.state_dir().join("repository-checks.json"), "broken");
     }
-    let service = Service::new(store, Manager::new().unwrap());
+    let service = Service::new(store, UserEnvironment::from_environment().unwrap());
     assert!(
         service
             .check_repository(&f.repo, &Cancel::default(), |_| {})

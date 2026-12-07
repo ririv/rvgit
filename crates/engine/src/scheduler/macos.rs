@@ -5,7 +5,8 @@ impl Manager {
         format!("gui/{}/{}", self.uid, LABEL)
     }
     pub fn plist(&self) -> PathBuf {
-        self.user_home
+        self.user
+            .home()
             .join("Library/LaunchAgents")
             .join(format!("{LABEL}.plist"))
     }
@@ -80,7 +81,7 @@ impl Manager {
             fs::create_dir_all(parent)?;
         }
         Self::prepare_storage(store)?;
-        let plist = anchored_plist(store, &self.binary(), plan, &self.user_home)?;
+        let plist = anchored_plist(store, &self.binary(), plan, self.user.home())?;
         let staged = tempfile::Builder::new().prefix(".schedule-").tempfile_in(
             self.plist()
                 .parent()
@@ -143,7 +144,7 @@ impl Manager {
             i18n::tr!(ScheduleDefinitionMissing)
         );
         let previous = self.registration(cancel)?;
-        let payload = anchored_plist(store, &self.binary(), plan, &self.user_home)?;
+        let payload = anchored_plist(store, &self.binary(), plan, self.user.home())?;
         let staged = tempfile::NamedTempFile::new_in(
             self.plist()
                 .parent()
@@ -313,7 +314,9 @@ mod tests {
     #[test]
     fn anchored_plists_round_trip_through_native_plutil_without_installing_a_task() {
         let temporary = tempfile::tempdir().unwrap();
-        let manager = Manager::for_user(temporary.path().join("user"), 99999).unwrap();
+        let user = UserEnvironment::for_home(temporary.path().join("user")).unwrap();
+        let mut manager = Manager::new(user);
+        manager.uid = 99999;
         let store = Store::custom(temporary.path().join("profile"));
         fs::create_dir_all(manager.plist().parent().unwrap()).unwrap();
         let at = chrono::NaiveDate::from_ymd_opt(2026, 10, 23)
@@ -330,7 +333,7 @@ mod tests {
             )
             .unwrap();
             let payload =
-                anchored_plist(&store, &manager.binary(), &plan, manager.user_home()).unwrap();
+                anchored_plist(&store, &manager.binary(), &plan, manager.user.home()).unwrap();
             assert!(
                 payload.contains("<key>RunAtLoad</key><false/>")
                     && !payload.contains("<key>StartInterval</key>")

@@ -1,13 +1,13 @@
 use engine::{
-    scheduler::Manager,
+    directories::UserEnvironment,
     service::{ConfigEdit, Service},
     state::{Store, view::*},
 };
 use std::{fs, sync::Barrier};
 
 fn service(store: &Store) -> Service {
-    let manager = Manager::for_current_user_in(store.config_dir()).unwrap();
-    Service::new(store.clone(), manager)
+    let user = UserEnvironment::for_home(store.config_dir()).unwrap();
+    Service::new(store.clone(), user)
 }
 
 #[test]

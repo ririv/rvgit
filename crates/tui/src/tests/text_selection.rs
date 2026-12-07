@@ -109,7 +109,7 @@ fn preference_persists_and_settings_and_commands_select_current_mode() {
         );
         let mut fresh = screen(Service::new(
             s.service.store.clone(),
-            s.service.scheduler.clone(),
+            s.service.user().clone(),
         ));
         assert_eq!(
             fresh.config.interaction_mode,

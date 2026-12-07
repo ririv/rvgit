@@ -131,7 +131,7 @@ fn context_choices_complete_persist_and_apply_to_current_and_future_files() {
         );
         let (_home, mut s) = fixture(vec![f.repo.clone()]);
         let store = s.service.store.clone();
-        let scheduler = s.service.scheduler.clone();
+        let user = s.service.user().clone();
         assert_eq!(
             Kind::DiffContext.command().usage(),
             "repo diff context [full|changes]"
@@ -164,7 +164,7 @@ fn context_choices_complete_persist_and_apply_to_current_and_future_files() {
         );
         command(&mut s, "repo diff context changes");
         s.shutdown();
-        let mut reopened = Screen::new(Service::new(store, scheduler), &Cancel::default()).unwrap();
+        let mut reopened = Screen::new(Service::new(store, user), &Cancel::default()).unwrap();
         assert_eq!(reopened.diff_context, Context::Changes);
         command(&mut reopened, "repo diff context full");
         reopened.shutdown();

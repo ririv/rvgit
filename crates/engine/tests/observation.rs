@@ -1,8 +1,8 @@
 use engine::{
     cancel::Cancel,
+    directories::UserEnvironment,
     domain::PushPolicy,
     observation::{HistoryWindow, Scope, watch::Change},
-    scheduler::Manager,
     service::Service,
     state::{Config, Store},
 };
@@ -16,8 +16,8 @@ fn service(path: std::path::PathBuf) -> (tempfile::TempDir, Service) {
         ..Config::default()
     };
     store.save_config(&config).unwrap();
-    let manager = Manager::for_current_user_in(home.path().into()).unwrap();
-    (home, Service::new(store, manager))
+    let user = UserEnvironment::for_home(home.path().into()).unwrap();
+    (home, Service::new(store, user))
 }
 #[test]
 fn local_observation_never_fetches_writes_git_or_persists_check_history() {

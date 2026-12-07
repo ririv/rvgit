@@ -1,6 +1,8 @@
 //! Explicit HTTP and local-file targets opened by the platform's default application.
 use crate::cancel::Cancel;
-use anyhow::{Context, Result, ensure};
+#[cfg(not(target_os = "android"))]
+use anyhow::ensure;
+use anyhow::{Context, Result};
 use std::{
     ffi::OsString,
     fs::File,
@@ -113,6 +115,7 @@ impl Target {
             Self::Local(Local(path)) | Self::Directory(Local(path)) => path.display().to_string(),
         }
     }
+    #[cfg(not(target_os = "android"))]
     fn argument(&self) -> OsString {
         match self {
             Self::Web(Web(value)) => value.into(),
@@ -147,7 +150,7 @@ fn decode_path(value: &str) -> Option<PathBuf> {
         String::from_utf8(bytes).ok().map(PathBuf::from)
     }
 }
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "android")))]
 mod tests;
 #[derive(Debug)]
 pub struct Launch(LaunchState);
@@ -187,6 +190,14 @@ impl Launch {
         }
     }
 }
+pub const AVAILABLE: bool = cfg!(not(target_os = "android"));
+
+#[cfg(target_os = "android")]
+pub fn launch(_target: &Target, _cancel: &Cancel) -> Result<Launch> {
+    anyhow::bail!(i18n::tr!(SystemActionUnavailable))
+}
+
+#[cfg(not(target_os = "android"))]
 pub fn launch(target: &Target, cancel: &Cancel) -> Result<Launch> {
     cancel.check()?;
     match target {
@@ -232,7 +243,7 @@ pub fn launch(target: &Target, cancel: &Cancel) -> Result<Launch> {
         Ok(Launch(LaunchState::HandedOff))
     }
 }
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "android")))]
 fn launch_using(program: &Path, target: &Target) -> Result<Launch> {
     launch_command(program, &[target.argument()], None, target.label())
 }

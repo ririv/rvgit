@@ -24,7 +24,7 @@ impl Screen {
         }
     }
     pub(crate) fn scan_command(&mut self, raw: &str) -> bool {
-        match command::scan::request(raw, self.service.scheduler.user_home()) {
+        match command::scan::request(raw, self.service.user().home()) {
             Ok(request) => {
                 self.start(
                     i18n::tr!(ActionScan),

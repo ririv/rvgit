@@ -4,10 +4,10 @@ use anyhow::{Result, bail, ensure};
 use engine::scheduler::{Registration, Schedule};
 use engine::{
     cancel::{Cancel, Cancelled},
+    directories::UserEnvironment,
     discovery,
     domain::*,
     paths,
-    scheduler::Manager,
     service::{Activity, CachedReport, ConfigEdit, Event, Scope, Service, Snapshot},
     state,
 };
@@ -52,17 +52,17 @@ pub fn run(args: Vec<OsString>, cancel: &Cancel) -> Result<i32> {
         print!("{HELP}");
         return Ok(0);
     }
-    let manager = Manager::new()?;
+    let user = UserEnvironment::from_environment()?;
     let store = if args.first().is_some_and(|a| a == "--home") {
         ensure!(args.len() >= 2, i18n::tr!(HomeRequiresAPath));
         ensure!(!args[1].is_empty(), i18n::tr!(HomeRequiresAPath));
-        let home = std::path::absolute(paths::expand_home(&args[1], manager.user_home())?)?;
+        let home = std::path::absolute(paths::expand_home(&args[1], user.home())?)?;
         args.drain(..2);
         state::Store::custom(home)
     } else {
-        manager.default_store()
+        user.store()
     };
-    let service = Service::new(store, manager);
+    let service = Service::new(store, user);
     let command = if args.is_empty() {
         "tui".to_owned()
     } else {
@@ -166,7 +166,7 @@ pub fn run(args: Vec<OsString>, cancel: &Cancel) -> Result<i32> {
             );
             let paths = args
                 .iter()
-                .map(|value| paths::expand_home(value, service.scheduler.user_home()))
+                .map(|value| paths::expand_home(value, service.user().home()))
                 .collect::<Result<Vec<_>>>()?;
             let n = service.add(&paths)?;
             println!("{}", i18n::tf!(AddedNRepositories, n = n));
@@ -199,9 +199,7 @@ pub fn run(args: Vec<OsString>, cancel: &Cancel) -> Result<i32> {
         "remove" | "concurrency" | "startup-fetch" => {
             let value = one(&args)?;
             let edit = match command.as_str() {
-                "remove" => {
-                    ConfigEdit::Remove(paths::expand_home(value, service.scheduler.user_home())?)
-                }
+                "remove" => ConfigEdit::Remove(paths::expand_home(value, service.user().home())?),
                 "concurrency" => ConfigEdit::Concurrency(value.parse()?),
                 "startup-fetch" => {
                     ensure!(
@@ -224,7 +222,7 @@ pub fn run(args: Vec<OsString>, cancel: &Cancel) -> Result<i32> {
             Ok(0)
         }
         "scan" | "import-tree" => {
-            let request = discovery::Request::from_args(&args, service.scheduler.user_home())?;
+            let request = discovery::Request::from_args(&args, service.user().home())?;
             let report = service.scan(&request, cancel)?;
             if command == "import-tree" {
                 let paths = report
@@ -292,7 +290,7 @@ pub fn run(args: Vec<OsString>, cancel: &Cancel) -> Result<i32> {
                     args.len() == 2 && args[0] == "--from",
                     i18n::tr!(MigrateFromUsage)
                 );
-                let source = paths::expand_home(&args[1], service.scheduler.user_home())?;
+                let source = paths::expand_home(&args[1], service.user().home())?;
                 ensure!(source.is_absolute(), i18n::tr!(HomeMustBeAnAbsolutePath));
                 json(
                     &service
@@ -302,14 +300,16 @@ pub fn run(args: Vec<OsString>, cancel: &Cancel) -> Result<i32> {
             }
             Ok(0)
         }
+        #[cfg(target_os = "android")]
+        "install" => bail!(i18n::tr!(SystemActionUnavailable)),
+        #[cfg(not(target_os = "android"))]
         "install" => {
             none(&args)?;
             #[cfg(not(feature = "developer-scheduler"))]
             {
-                service
-                    .scheduler
-                    .install_command(&std::env::current_exe()?, cancel)?;
-                println!("{}", service.scheduler.binary().display());
+                let installation = engine::scheduler::Manager::new(service.user().clone());
+                installation.install_command(&std::env::current_exe()?, cancel)?;
+                println!("{}", installation.binary().display());
             }
             #[cfg(feature = "developer-scheduler")]
             {
@@ -364,7 +364,7 @@ fn fetch(service: &Service, args: &[String], cancel: &Cancel, check: Check) -> R
             ensure!(args.len() <= 1, i18n::tr!(CheckAtMostOnePath));
             if let Some(path) = args.first() {
                 service.check_repository(
-                    &state::canonical(&paths::expand_home(path, service.scheduler.user_home())?)?,
+                    &state::canonical(&paths::expand_home(path, service.user().home())?)?,
                     cancel,
                     emit,
                 )?

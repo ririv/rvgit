@@ -1,10 +1,54 @@
 //! Resolve standard user directories without reading installation metadata.
 use crate::state::Store;
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use std::{
     ffi::OsString,
     path::{Path, PathBuf},
 };
+
+/// Resolved host directories and the home used to expand user paths.
+#[derive(Debug, Clone)]
+pub struct UserEnvironment {
+    home: PathBuf,
+    directories: UserDirectories,
+}
+impl UserEnvironment {
+    pub fn from_environment() -> Result<Self> {
+        let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+            .context(i18n::tr!(CannotReadUserHomeDirectory))?;
+        let home = PathBuf::from(home);
+        Self::validate_home(&home)?;
+        let directories = UserDirectories::from_environment(&home)?;
+        Ok(Self { home, directories })
+    }
+
+    /// Resolve standard directories for an explicitly supplied home without environment overrides.
+    pub fn for_home(home: PathBuf) -> Result<Self> {
+        Self::validate_home(&home)?;
+        let directories = UserDirectories::defaults(&home);
+        Ok(Self { home, directories })
+    }
+
+    fn validate_home(home: &Path) -> Result<()> {
+        ensure!(
+            home.is_absolute(),
+            i18n::tr!(UserHomeDirectoryIsNotAnAbsolute)
+        );
+        Ok(())
+    }
+
+    pub fn home(&self) -> &Path {
+        &self.home
+    }
+
+    pub fn directories(&self) -> &UserDirectories {
+        &self.directories
+    }
+
+    pub fn store(&self) -> Store {
+        self.directories.store()
+    }
+}
 
 #[derive(Debug, Clone)]
 pub struct UserDirectories {
@@ -18,7 +62,7 @@ impl UserDirectories {
         {
             Self::macos(home)
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "android"))]
         {
             Self::linux(home, None, None).expect("absolute user home")
         }
@@ -32,7 +76,7 @@ impl UserDirectories {
         {
             Ok(Self::macos(home))
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "android"))]
         {
             Self::linux(
                 home,

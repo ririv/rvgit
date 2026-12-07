@@ -55,7 +55,7 @@ impl Controller {
                 sink(&requested.target, &requested.preference)?;
                 return Ok(Prepared::Simulated);
             }
-            let environment = editor::Environment::capture(service.scheduler.user_home());
+            let environment = editor::Environment::capture(service.user().home());
             let plan = editor::prepare(
                 &service.git,
                 &requested.preference,

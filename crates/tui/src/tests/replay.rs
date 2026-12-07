@@ -366,7 +366,7 @@ fn conflicts_survive_restart_and_resolving_via_worktree_clears_the_pending_task(
         .find(|r| r.pending() && r.spec.operation.is_some())
         .unwrap()
         .id;
-    let service = Service::new(s.service.store.clone(), s.service.scheduler.clone());
+    let service = Service::new(s.service.store.clone(), s.service.user().clone());
     s.shutdown();
     let mut s = screen(service);
     command(&mut s, "repo diff");

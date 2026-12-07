@@ -1,9 +1,11 @@
 //! UI-independent orchestration, persistence, and bounded repository checks.
 #[cfg(feature = "developer-scheduler")]
-use crate::scheduler::{Registration, Schedule};
+use crate::scheduler::{Manager, Registration, Schedule};
 use crate::{
     cancel::Cancel,
-    check, discovery,
+    check,
+    directories::UserEnvironment,
+    discovery,
     domain::*,
     executor,
     local::{
@@ -11,9 +13,7 @@ use crate::{
         files::{self, Change, Files, IndexAction},
         review::CommitPlan,
     },
-    notify,
     operations::{self, commit::CommitResult, push::PushPlan},
-    scheduler::Manager,
     state::{self, Lock, Store},
     transport::Git,
 };
@@ -27,6 +27,8 @@ use std::{
 pub struct Service {
     pub store: Store,
     pub git: Git,
+    user: UserEnvironment,
+    #[cfg(feature = "developer-scheduler")]
     pub scheduler: Manager,
     session_repository: Option<PathBuf>,
     session_worktrees: std::collections::BTreeMap<PathBuf, PathBuf>,
@@ -90,15 +92,21 @@ mod repository;
 #[cfg(feature = "developer-scheduler")]
 mod schedule;
 impl Service {
-    pub fn new(store: Store, scheduler: Manager) -> Self {
+    pub fn new(store: Store, user: UserEnvironment) -> Self {
         Self {
             git: Git::with_store(store.clone()),
             store,
-            scheduler,
+            #[cfg(feature = "developer-scheduler")]
+            scheduler: Manager::new(user.clone()),
+            user,
             session_repository: None,
             session_worktrees: Default::default(),
         }
     }
+    pub fn user(&self) -> &UserEnvironment {
+        &self.user
+    }
+
     /// Authorize one worktree for this session without registering it for batch workflows.
     pub fn with_session_repository(mut self, path: PathBuf, cancel: &Cancel) -> Result<Self> {
         cancel.check()?;

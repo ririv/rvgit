@@ -17,7 +17,6 @@ engine.workspace = true
 highlight.workspace = true
 graph.workspace = true
 anyhow.workspace = true
-arboard.workspace = true
 chrono.workspace = true
 crossterm.workspace = true
 ratatui.workspace = true
@@ -30,6 +29,9 @@ unicode-width.workspace = true
 unicode-segmentation.workspace = true
 vte.workspace = true
 pulldown-cmark.workspace = true
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+arboard.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true

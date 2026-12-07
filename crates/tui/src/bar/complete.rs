@@ -13,7 +13,7 @@ impl Screen {
         };
         let request = Request::Directory {
             editor: input.canonical_editor(),
-            home: self.service.scheduler.user_home().into(),
+            home: self.service.user().home().into(),
         };
         self.command_reader.request(request.clone(), &self.service);
         *menu = Menu::Loading(request);

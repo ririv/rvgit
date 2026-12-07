@@ -219,7 +219,7 @@ fn history_branch_and_historical_diff_have_explicit_groups_without_worktree_writ
 #[test]
 fn configuration_scope_preserves_tilde_completion_unicode_and_confirmation_cursor() {
     let (_home, mut s) = fixture(vec![]);
-    std::fs::create_dir(s.service.scheduler.user_home().join("中文 目录")).unwrap();
+    std::fs::create_dir(s.service.user().home().join("中文 目录")).unwrap();
     let config = std::fs::read(s.service.store.config_path()).unwrap();
     command(&mut s, "repos manage");
     key(&mut s, KeyCode::Char('/'));

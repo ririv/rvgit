@@ -178,7 +178,7 @@ fn scan_request_accepts_many_exclusions_after_one_flag_and_expands_only_home() {
 
 #[test]
 fn service_scan_exclusions_are_temporary_and_do_not_save_reports_or_restrict_registration() {
-    use engine::{scheduler::Manager, service::Service, state::Store};
+    use engine::{directories::UserEnvironment, service::Service, state::Store};
     let temp = tempfile::tempdir().unwrap();
     let root = fs::canonicalize(temp.path()).unwrap();
     let projects = root.join("项目 目录");
@@ -189,7 +189,7 @@ fn service_scan_exclusions_are_temporary_and_do_not_save_reports_or_restrict_reg
     store.initialize().unwrap();
     let service = Service::new(
         store.clone(),
-        Manager::for_current_user_in(store.config_dir()).unwrap(),
+        UserEnvironment::for_home(store.config_dir()).unwrap(),
     );
     let before = fs::read(store.config_path()).unwrap();
     let request = discovery::Request {

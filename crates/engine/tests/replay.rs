@@ -1,11 +1,11 @@
 use engine::{
     cancel::Cancel,
+    directories::UserEnvironment,
     local::files::IndexAction,
     operations::{
         mutation::{Plan, Request},
         replay::{Control, Kind, Preparation, State},
     },
-    scheduler::Manager,
     service::Service,
     state::Store,
 };
@@ -15,8 +15,8 @@ fn service(f: &Fixture) -> (tempfile::TempDir, Service) {
     let home = tempfile::tempdir().unwrap();
     let store = Store::custom(home.path().into());
     store.initialize().unwrap();
-    let manager = Manager::for_current_user_in(home.path().into()).unwrap();
-    let service = Service::new(store, manager);
+    let user = UserEnvironment::for_home(home.path().into()).unwrap();
+    let service = Service::new(store, user);
     service.add(std::slice::from_ref(&f.repo)).unwrap();
     (home, service)
 }
@@ -134,7 +134,7 @@ fn conflict_files_are_visible_can_be_staged_and_continue_survives_service_restar
         "#!/bin/sh\nprintf '%s' \"$GIT_EDITOR\" > .git/replay-editor\n",
     );
 
-    let restarted = Service::new(s.store.clone(), s.scheduler.clone());
+    let restarted = Service::new(s.store.clone(), s.user().clone());
     control(&restarted, &f, Control::Continue);
     assert_eq!(git(&f.repo, &["show", "HEAD:conflict.txt"]), "resolved");
     assert_eq!(

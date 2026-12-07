@@ -1,17 +1,13 @@
 //! Editor preferences follow Git resolution and preserve shell command semantics.
 mod catalog;
-#[cfg(not(target_os = "android"))]
 mod launch;
 #[cfg(target_os = "macos")]
 mod macos;
-#[cfg(not(target_os = "android"))]
 pub use launch::{Detected, Environment, Plan, detect, prepare};
-#[cfg(not(target_os = "android"))]
 pub mod terminal;
 use anyhow::{Result, ensure};
 pub use catalog::Known;
 use serde::{Deserialize, Serialize};
-#[cfg(not(target_os = "android"))]
 use std::{ffi::OsStr, path::Path};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Interface {
@@ -39,7 +35,6 @@ impl Command {
     pub fn text(&self) -> &str {
         &self.0
     }
-    #[cfg(not(target_os = "android"))]
     fn interface(&self) -> Interface {
         let Some(words) = shlex::split(&self.0) else {
             return Interface::Terminal;

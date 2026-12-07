@@ -1,7 +1,7 @@
 use engine::{
     cancel::Cancel,
+    directories::UserEnvironment,
     local::history::Request,
-    scheduler::Manager,
     service::Service,
     state::{Config, Store},
 };
@@ -97,8 +97,8 @@ fn checks_and_repository_readers_preserve_uncommitted_submodule_migration() {
             ..Config::default()
         })
         .unwrap();
-    let manager = Manager::for_current_user_in(home.path().into()).unwrap();
-    let service = Service::new(store, manager);
+    let user = UserEnvironment::for_home(home.path().into()).unwrap();
+    let service = Service::new(store, user);
     let cancel = Cancel::default();
     let assert_scope = |report: engine::domain::Report| {
         assert_eq!(report.repositories.len(), 2);

@@ -152,7 +152,7 @@ fn interval(contents: &str) -> Result<u64> {
 #[cfg(target_os = "linux")]
 impl Manager {
     fn units(&self) -> PathBuf {
-        self.directories.config_base.join("systemd/user")
+        self.user.directories().config_base.join("systemd/user")
     }
     pub(super) fn service(&self) -> PathBuf {
         self.units().join(format!("{LABEL}.service"))
@@ -246,7 +246,7 @@ impl Manager {
         self.registered(&timer, cancel)?;
         self.registered(&service_path, cancel)?;
         let data = fs::read(source)?;
-        let payload = service(store, &self.binary(), &self.user_home)?;
+        let payload = service(store, &self.binary(), self.user.home())?;
         for path in [self.binary(), timer.clone()] {
             fs::create_dir_all(
                 path.parent()
@@ -292,7 +292,7 @@ impl Manager {
         );
         let previous = self.registration(cancel)?;
         self.registered(&self.service(), cancel)?;
-        let payload = service(store, &self.binary(), &self.user_home)?;
+        let payload = service(store, &self.binary(), self.user.home())?;
         self.control(&["show-environment"], cancel)?;
         state::atomic(&self.service(), payload.as_bytes(), 0o600)?;
         state::atomic(

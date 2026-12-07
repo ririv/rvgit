@@ -170,7 +170,7 @@ impl Lock {
         let file = options.open(path)?;
         #[cfg(windows)]
         files::private_path(path, 0o600)?;
-        match file.try_lock() {
+        match files::try_lock(&file) {
             Ok(()) => Ok(Self { file }),
             Err(TryLockError::WouldBlock) => Err(Busy.into()),
             Err(TryLockError::Error(error)) => Err(error.into()),
@@ -180,7 +180,7 @@ impl Lock {
 impl Drop for Lock {
     fn drop(&mut self) {
         // 子进程可能在 exec 前继承描述符，需要在关闭前主动释放锁。
-        let _ = self.file.unlock();
+        let _ = files::unlock(&self.file);
     }
 }
 

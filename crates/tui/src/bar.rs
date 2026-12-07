@@ -225,10 +225,7 @@ impl Screen {
         } = self.tasks.input_bar_mut(&mut self.bar)
         {
             if let command::completion::Menu::Directories(values) = menu {
-                match values.refine(
-                    &input.canonical_editor(),
-                    self.service.scheduler.user_home(),
-                ) {
+                match values.refine(&input.canonical_editor(), self.service.user().home()) {
                     Ok(true) => {}
                     Ok(false) => *menu = Default::default(),
                     Err(error) => *menu = command::completion::Menu::Failed(format!("{error:#}")),
@@ -314,7 +311,7 @@ impl Screen {
         }
         if key.code == KeyCode::Enter
             && matches!(self.active_bar(), InputBar::Command { input, menu: command::completion::Menu::Loading(command::loader::Request::Values { .. } | command::loader::Request::Editors { .. }), .. }
-                if command::argument_input(&input.query()).is_some_and(|(argument, value)| !value.trim().is_empty() && argument.parse(value, self.service.scheduler.user_home()).is_ok()))
+                if command::argument_input(&input.query()).is_some_and(|(argument, value)| !value.trim().is_empty() && argument.parse(value, self.service.user().home()).is_ok()))
         {
             if let InputBar::Command { menu, .. } = self.tasks.input_bar_mut(&mut self.bar) {
                 *menu = Default::default();
@@ -459,10 +456,9 @@ impl Screen {
                     _ => {
                         input.editor_mut().key(key);
                         if let command::completion::Menu::Directories(values) = menu {
-                            match values.refine(
-                                &input.canonical_editor(),
-                                self.service.scheduler.user_home(),
-                            ) {
+                            match values
+                                .refine(&input.canonical_editor(), self.service.user().home())
+                            {
                                 Ok(true) => {}
                                 Ok(false) => *menu = Default::default(),
                                 Err(error) => {
@@ -552,7 +548,7 @@ impl Screen {
                             }
                             return Ok(BarEvent::Handled);
                         }
-                        let parsed = argument.parse(value, self.service.scheduler.user_home());
+                        let parsed = argument.parse(value, self.service.user().home());
                         if parsed.is_ok()
                             && !matches!(
                                 argument,

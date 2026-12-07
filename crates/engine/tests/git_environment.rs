@@ -1,9 +1,9 @@
 #![cfg(unix)]
 use engine::{
     cancel::Cancel,
+    directories::UserEnvironment,
     domain::Publication,
     git_environment::{Edit, Launcher},
-    scheduler::Manager,
     service::{ConfigEdit, Service},
     state::{Config, Store},
 };
@@ -53,7 +53,7 @@ fn manual_and_scheduled_pushes_apply_only_their_worktree_git_environment() {
         .unwrap();
     let service = Service::new(
         store,
-        Manager::for_current_user_in(home.path().to_owned()).unwrap(),
+        UserEnvironment::for_home(home.path().to_owned()).unwrap(),
     );
     let configure = |edit| {
         service

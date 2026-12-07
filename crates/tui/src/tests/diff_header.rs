@@ -172,7 +172,7 @@ fn header_visibility_follows_files_and_survives_restart() {
     }
     let (_home, mut s) = fixture(vec![f.repo.clone()]);
     let store = s.service.store.clone();
-    let scheduler = s.service.scheduler.clone();
+    let user = s.service.user().clone();
     command(&mut s, "repo diff view flat");
     command(&mut s, "repo diff");
     wait(&mut s);
@@ -189,7 +189,7 @@ fn header_visibility_follows_files_and_survives_restart() {
     assert!(!render(&mut s, 160, 32).contains("diff --git"));
     command(&mut s, "repo diff header show");
     s.shutdown();
-    let mut reopened = Screen::new(Service::new(store, scheduler), &Cancel::default()).unwrap();
+    let mut reopened = Screen::new(Service::new(store, user), &Cancel::default()).unwrap();
     command(&mut reopened, "repo diff");
     wait(&mut reopened);
     assert!(render(&mut reopened, 160, 32).contains("diff --git a/a.rs"));

@@ -1007,7 +1007,14 @@ impl Action {
         matches!(self, Self::Compose(_) | Self::ComposeOrderMenu)
     }
     pub fn available(self, config: &engine::state::Config) -> bool {
-        (!self.experimental() || config.experimental_features)
+        let supported = match self {
+            Self::Copy | Self::CopyPath => crate::clipboard::AVAILABLE,
+            Self::OpenFolder => engine::desktop::AVAILABLE,
+            Self::Terminal => engine::terminal::AVAILABLE,
+            _ => true,
+        };
+        supported
+            && (!self.experimental() || config.experimental_features)
             && (config.ai.enabled
                 || !matches!(
                     self,

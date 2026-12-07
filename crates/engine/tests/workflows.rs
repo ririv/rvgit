@@ -4,10 +4,10 @@
 use engine::tasks::Source;
 use engine::{
     cancel::Cancel,
+    directories::UserEnvironment,
     domain::{Publication, PushPolicy, RepositoryResult},
     local::guard::Guard,
     operations::{SkipReason, mutation::Change},
-    scheduler::Manager,
     service::{ConfigEdit, Service},
     state::{Config, Store},
     tasks::{Outcome, State},
@@ -28,8 +28,8 @@ fn service(paths: Vec<PathBuf>, scheduled: Plan) -> (tempfile::TempDir, Service)
             ..Config::default()
         })
         .unwrap();
-    let manager = Manager::for_current_user_in(home.path().to_owned()).unwrap();
-    (home, Service::new(store, manager))
+    let user = UserEnvironment::for_home(home.path().to_owned()).unwrap();
+    (home, Service::new(store, user))
 }
 fn plan(text: &str) -> Plan {
     text.parse().unwrap()
